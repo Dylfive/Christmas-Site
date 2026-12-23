@@ -46,6 +46,9 @@
     els.btnSpinLeft = document.getElementById('btn-spin-left');
     els.btnSpinRight = document.getElementById('btn-spin-right');
     els.btnToggleSpin = document.getElementById('btn-toggle-spin');
+    els.btnZoomIn = document.getElementById('btn-zoom-in');
+    els.btnZoomOut = document.getElementById('btn-zoom-out');
+    els.btnResetView = document.getElementById('btn-reset-view');
     els.treeStatus = document.getElementById('tree-status');
     els.pagerTop = document.getElementById('tree-pager-top');
     els.pagerBottom = document.getElementById('tree-pager-bottom');
@@ -494,6 +497,15 @@
       }
       if (els.btnSpinRight) {
         els.btnSpinRight.addEventListener('click', () => window.TREE_3D.spinBy(Math.PI / 3));
+      }
+      if (els.btnZoomIn) {
+        els.btnZoomIn.addEventListener('click', () => window.TREE_3D.zoomBy(-0.18));
+      }
+      if (els.btnZoomOut) {
+        els.btnZoomOut.addEventListener('click', () => window.TREE_3D.zoomBy(0.18));
+      }
+      if (els.btnResetView) {
+        els.btnResetView.addEventListener('click', () => window.TREE_3D.resetView());
       }
       if (els.btnToggleSpin) {
         els.btnToggleSpin.addEventListener('click', () => {

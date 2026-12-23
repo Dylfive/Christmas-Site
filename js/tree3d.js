@@ -50,10 +50,22 @@
   let isDragging = false;
   let dragStartX = 0;
   let dragLastX = 0;
+  let dragLastY = 0;
   let dragDistance = 0;
   let activePointers = 0;
+  const pointerMap = new Map();
+  let lastPinchDist = null;
+  let baseCamZ = 10.6;
+  let targetZoom = 1.0;
+  let currentZoom = 1.0;
   let targetCamZ = 10.6;
   let currentCamZ = 10.6;
+  let targetCamY = 0.55;
+  let currentCamY = 0.55;
+  let targetLookY = 0.25;
+  let currentLookY = 0.25;
+  const MIN_ZOOM = 0.42;
+  const MAX_ZOOM = 1.28;
 
   // Ornaments & raycasting
   let ornamentHitTargets = []; // meshes with userData.ornament
@@ -96,6 +108,35 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
     const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* Procedural sparkling snow texture for the ground mound */
+  function createSnowTexture() {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(size / 2, size / 2, 16, size / 2, size / 2, size / 2);
+    g.addColorStop(0, '#eef7fa');
+    g.addColorStop(0.6, '#d9ebf0');
+    g.addColorStop(1, '#b6d1db');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+
+    for (let i = 0; i < 180; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const r = 0.8 + Math.random() * 1.8;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.28 + Math.random() * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     return tex;
   }
@@ -229,6 +270,40 @@
           cap.rotation.set(0, -angle, 0);
           treeGroup.add(cap);
         }
+
+        // Subtle second staggered upper bough tuft for a fuller, layered silhouette
+        const upAng = angle + Math.PI / tier.branches;
+        const upReach = tier.r * 0.56;
+        const tuftGeo = new THREE.ConeGeometry(tier.r * 0.19, tier.h * 0.44, 6);
+        const tuft = new THREE.Mesh(tuftGeo, b % 2 === 0 ? pineMatDark : pineMatMid);
+        tuft.position.set(
+          Math.cos(upAng) * upReach * 0.78,
+          tier.y - tier.h * 0.02,
+          Math.sin(upAng) * upReach * 0.78
+        );
+        tuft.lookAt(
+          Math.cos(upAng) * (upReach + 1.4),
+          tier.y - tier.h * 0.36,
+          Math.sin(upAng) * (upReach + 1.4)
+        );
+        tuft.rotateX(Math.PI / 2);
+        treeGroup.add(tuft);
+
+        // Occasional crimson holly berry accent nestled on the pine tips
+        if ((b + tIdx) % 3 === 0) {
+          const berryMat = new THREE.MeshStandardMaterial({
+            color: 0xd63031,
+            roughness: 0.25,
+            metalness: 0.35,
+          });
+          const berry = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 7), berryMat);
+          berry.position.set(
+            Math.cos(angle + 0.08) * reach * 0.89,
+            tier.y - tier.h * 0.36,
+            Math.sin(angle + 0.08) * reach * 0.89
+          );
+          treeGroup.add(berry);
+        }
       }
     });
 
@@ -257,24 +332,25 @@
     const garland = new THREE.Mesh(garlandGeo, garlandMat);
     treeGroup.add(garland);
 
-    // Snowy ground mound & subtle reflective sheen
+    // Snowy ground mound with soft frosted sparkle texture
     const snowGeo = new THREE.CylinderGeometry(3.2, 4.6, 0.55, 48);
     const snowMat = new THREE.MeshStandardMaterial({
       color: 0xe6f2f5,
-      roughness: 0.72,
-      metalness: 0.05,
+      map: createSnowTexture(),
+      roughness: 0.68,
+      metalness: 0.08,
     });
     floorMesh = new THREE.Mesh(snowGeo, snowMat);
     floorMesh.position.y = -3.65;
     floorMesh.receiveShadow = true;
     treeGroup.add(floorMesh);
 
-    // Subtle glowing golden tree skirt ring
-    const skirtGeo = new THREE.RingGeometry(0.5, 2.15, 40);
+    // Rich crimson tree skirt with golden braided trim ring
+    const skirtGeo = new THREE.RingGeometry(0.5, 2.15, 44);
     const skirtMat = new THREE.MeshStandardMaterial({
       color: 0x8f1d24,
-      roughness: 0.85,
-      metalness: 0.05,
+      roughness: 0.82,
+      metalness: 0.06,
       side: THREE.DoubleSide,
     });
     const skirt = new THREE.Mesh(skirtGeo, skirtMat);
@@ -282,6 +358,14 @@
     skirt.position.y = -3.36;
     skirt.receiveShadow = true;
     treeGroup.add(skirt);
+
+    const skirtTrim = new THREE.Mesh(
+      new THREE.TorusGeometry(2.15, 0.045, 8, 56),
+      new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.3, metalness: 0.82 })
+    );
+    skirtTrim.rotation.x = Math.PI / 2;
+    skirtTrim.position.y = -3.355;
+    treeGroup.add(skirtTrim);
 
     // Wrapped gifts sitting around all sides of the tree base
     const giftSpecs = [
@@ -390,8 +474,25 @@
       depthWrite: false,
     });
     starGlowSprite = new THREE.Sprite(spriteMat);
-    starGlowSprite.scale.set(1.8, 1.8, 1);
+    starGlowSprite.scale.set(2.0, 2.0, 1);
     starGroup.add(starGlowSprite);
+
+    // Subtle crisp crossed sparkle rays behind the star topper
+    const rayMat = new THREE.MeshBasicMaterial({
+      color: 0xfff0b0,
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const rayGeo = new THREE.PlaneGeometry(1.75, 0.07);
+    const ray1 = new THREE.Mesh(rayGeo, rayMat);
+    ray1.rotation.z = Math.PI / 4;
+    ray1.position.z = -0.05;
+    const ray2 = ray1.clone();
+    ray2.rotation.z = -Math.PI / 4;
+    starGroup.add(ray1, ray2);
 
     starPointLight = new THREE.PointLight(0xffd268, 2.2, 7.5, 1.8);
     starPointLight.position.set(0, 0, 0.2);
@@ -930,10 +1031,31 @@
     targetRotY += radians;
   }
 
+  function zoomBy(deltaFactor) {
+    targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + deltaFactor));
+    targetCamZ = baseCamZ * targetZoom;
+    if (targetZoom >= 0.96) {
+      targetCamY = 0.55;
+      targetLookY = 0.25;
+    }
+  }
+
+  function setZoom(zoomVal) {
+    targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoomVal));
+    targetCamZ = baseCamZ * targetZoom;
+    if (targetZoom >= 0.96) {
+      targetCamY = 0.55;
+      targetLookY = 0.25;
+    }
+  }
+
   function resetView() {
     targetRotY = 0;
     rotVelocity = 0;
-    targetCamZ = 10.6;
+    targetZoom = 1.0;
+    targetCamZ = baseCamZ;
+    targetCamY = 0.55;
+    targetLookY = 0.25;
   }
 
   function handleResize() {
@@ -943,24 +1065,48 @@
     camera.aspect = w / h;
     // Pull camera back slightly on narrow portrait phones so the full tree fits cleanly
     if (w < 460) {
-      targetCamZ = 12.2;
+      baseCamZ = 12.2;
     } else if (w < 640) {
-      targetCamZ = 11.2;
+      baseCamZ = 11.2;
     } else {
-      targetCamZ = 10.4;
+      baseCamZ = 10.4;
     }
+    targetCamZ = baseCamZ * targetZoom;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
   }
 
+  function getPinchDistance() {
+    const pts = Array.from(pointerMap.values());
+    if (pts.length < 2) return null;
+    const dx = pts[0].x - pts[1].x;
+    const dy = pts[0].y - pts[1].y;
+    return Math.hypot(dx, dy);
+  }
+
+  function onWheel(e) {
+    if (!renderer) return;
+    e.preventDefault();
+    const step = Math.sign(e.deltaY) * 0.1;
+    zoomBy(step);
+  }
+
   function onPointerDown(e) {
     if (!renderer) return;
-    activePointers++;
-    isDragging = true;
-    dragStartX = e.clientX;
-    dragLastX = e.clientX;
-    dragDistance = 0;
-    rotVelocity = 0;
+    pointerMap.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    activePointers = pointerMap.size;
+    if (activePointers === 2) {
+      lastPinchDist = getPinchDistance();
+      isDragging = false;
+      rotVelocity = 0;
+    } else if (activePointers === 1) {
+      isDragging = true;
+      dragStartX = e.clientX;
+      dragLastX = e.clientX;
+      dragLastY = e.clientY;
+      dragDistance = 0;
+      rotVelocity = 0;
+    }
     container.setPointerCapture && container.setPointerCapture(e.pointerId);
   }
 
@@ -970,13 +1116,38 @@
     pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
+    if (pointerMap.has(e.pointerId)) {
+      pointerMap.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Two-finger pinch to zoom on phones/tablets
+    if (pointerMap.size === 2) {
+      const dist = getPinchDistance();
+      if (lastPinchDist && dist) {
+        const delta = (lastPinchDist - dist) * 0.0045;
+        zoomBy(delta);
+        dragDistance += Math.abs(lastPinchDist - dist);
+      }
+      lastPinchDist = dist;
+      return;
+    }
+
     if (isDragging) {
       const dx = e.clientX - dragLastX;
+      const dy = e.clientY - dragLastY;
       dragLastX = e.clientX;
-      dragDistance += Math.abs(dx);
+      dragLastY = e.clientY;
+      dragDistance += Math.abs(dx) + Math.abs(dy);
       const deltaAngle = dx * 0.0085;
       targetRotY += deltaAngle;
       rotVelocity = deltaAngle * 0.9;
+
+      // Allow gentle vertical panning when zoomed in to inspect ornaments, gifts, or star
+      if (targetZoom < 0.92) {
+        const panScale = 0.009 * targetZoom;
+        targetCamY = Math.max(-2.1, Math.min(3.2, targetCamY + dy * panScale));
+        targetLookY = Math.max(-2.3, Math.min(3.0, targetLookY + dy * panScale));
+      }
       return;
     }
 
@@ -993,9 +1164,13 @@
   }
 
   function onPointerUp(e) {
-    activePointers = Math.max(0, activePointers - 1);
-    const wasClick = dragDistance < 10;
-    isDragging = false;
+    pointerMap.delete(e.pointerId);
+    activePointers = pointerMap.size;
+    if (activePointers < 2) lastPinchDist = null;
+    const wasClick = dragDistance < 10 && activePointers === 0;
+    if (activePointers === 0) {
+      isDragging = false;
+    }
     container.releasePointerCapture && container.releasePointerCapture(e.pointerId);
 
     if (wasClick && renderer && camera && onOrnamentSelect) {
@@ -1018,7 +1193,7 @@
     const t = clock.elapsedTime;
 
     // Smoothly spin the tree with inertia
-    if (!isDragging) {
+    if (!isDragging && activePointers < 2) {
       if (Math.abs(rotVelocity) > 0.0002) {
         targetRotY += rotVelocity;
         rotVelocity *= 0.92;
@@ -1029,8 +1204,23 @@
     currentRotY += (targetRotY - currentRotY) * 0.14;
     treeGroup.rotation.y = currentRotY;
 
-    currentCamZ += (targetCamZ - currentCamZ) * 0.08;
+    // Smoothly ease zoom & vertical pan
+    currentZoom += (targetZoom - currentZoom) * 0.12;
+    targetCamZ = baseCamZ * targetZoom;
+    currentCamZ += (targetCamZ - currentCamZ) * 0.12;
+    currentCamY += (targetCamY - currentCamY) * 0.12;
+    currentLookY += (targetLookY - currentLookY) * 0.12;
     camera.position.z = currentCamZ;
+    camera.position.y = currentCamY;
+    camera.lookAt(0, currentLookY, 0);
+
+    // Subtle idle ornament sway
+    if (ornamentsGroup && !REDUCED_MOTION) {
+      const children = ornamentsGroup.children;
+      for (let i = 0; i < children.length; i++) {
+        children[i].rotation.z = Math.sin(t * 1.1 + i * 0.9) * 0.025;
+      }
+    }
 
     // Twinkle fairy lights & gently pulse real WebGL PointLights
     if (currentLightsMode !== 'off' && !REDUCED_MOTION) {
@@ -1148,6 +1338,7 @@
 
     // Events
     container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
@@ -1170,6 +1361,8 @@
     applyLightsMode,
     setAutoSpin,
     spinBy,
+    zoomBy,
+    setZoom,
     resetView,
     handleResize,
   };
