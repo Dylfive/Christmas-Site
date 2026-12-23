@@ -25,8 +25,14 @@
     els.views = {
       home: document.getElementById('view-home'),
       upload: document.getElementById('view-upload'),
+      manage: document.getElementById('view-manage'),
       game: document.getElementById('view-game'),
     };
+    els.manageSummary = document.getElementById('manage-summary');
+    els.manageFeedback = document.getElementById('manage-feedback');
+    els.manageList = document.getElementById('manage-list');
+    els.manageEmpty = document.getElementById('manage-empty');
+    els.modalManageBtn = document.getElementById('modal-manage-btn');
     els.tree3dContainer = document.getElementById('tree-3d-container');
     els.treeFallbackWrapper = document.getElementById('tree-fallback-wrapper');
     els.treeArt = document.getElementById('tree-art');
@@ -70,6 +76,9 @@
       if (use3DTree && window.TREE_3D) {
         setTimeout(() => window.TREE_3D.handleResize(), 40);
       }
+    } else if (viewName === 'manage') {
+      renderManageView();
+      loadOrnaments().then(() => renderManageView());
     }
 
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -250,23 +259,30 @@
     }
   }
 
-  /* Actually downloads the file (blob -> object URL -> <a download>).
-   * Avoids cross-origin download attribute being ignored by browsers.
-   */
-  async function handleDownload() {
-    if (!activeModalOrnament || !activeModalOrnament.publicUrl) return;
-    els.modalDownloadBtn.disabled = true;
-    els.modalDownloadStatus.textContent = 'Saving photo…';
+  function setManageFeedback(message, isError = false) {
+    if (!els.manageFeedback) return;
+    if (!message) {
+      els.manageFeedback.hidden = true;
+      els.manageFeedback.textContent = '';
+      els.manageFeedback.classList.remove('is-error');
+      return;
+    }
+    els.manageFeedback.textContent = message;
+    els.manageFeedback.classList.toggle('is-error', Boolean(isError));
+    els.manageFeedback.hidden = false;
+  }
 
-    const pathParts = (activeModalOrnament.image_path || 'ornament.jpg').split('.');
+  async function downloadOrnamentFile(ornament, statusCb) {
+    if (!ornament || !ornament.publicUrl) return;
+    if (statusCb) statusCb('Saving photo…');
+
+    const pathParts = (ornament.image_path || 'ornament.jpg').split('.');
     const ext = pathParts.length > 1 ? pathParts.pop().toLowerCase() : 'jpg';
-    const fileName = `christmas-ornament-${activeModalOrnament.id || 'photo'}.${ext}`;
+    const fileName = `christmas-ornament-${ornament.id || 'photo'}.${ext}`;
 
     try {
-      const response = await fetch(activeModalOrnament.publicUrl, { mode: 'cors' });
-      if (!response.ok) {
-        throw new Error('Could not fetch the photo.');
-      }
+      const response = await fetch(ornament.publicUrl, { mode: 'cors' });
+      if (!response.ok) throw new Error('Could not fetch the photo.');
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
 
@@ -278,15 +294,153 @@
       link.remove();
 
       setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-      els.modalDownloadStatus.textContent = 'Photo saved!';
+      if (statusCb) statusCb('Photo saved!');
     } catch (err) {
       console.error('Download error:', err);
-      // Friendly fallback so grandparents/kids can still save it manually
-      window.open(activeModalOrnament.publicUrl, '_blank', 'noopener,noreferrer');
-      els.modalDownloadStatus.textContent = 'Opened the photo in a new tab. Right-click or press and hold to save it.';
-    } finally {
-      els.modalDownloadBtn.disabled = false;
+      window.open(ornament.publicUrl, '_blank', 'noopener,noreferrer');
+      if (statusCb) {
+        statusCb('Opened the photo in a new tab. Right-click or press and hold to save it.');
+      }
     }
+  }
+
+  function renderManageView() {
+    if (!els.manageList) return;
+    els.manageList.innerHTML = '';
+
+    const total = ornaments.length;
+    els.manageSummary.textContent =
+      total === 0
+        ? 'No photos on the tree yet'
+        : total === 1
+          ? '1 photo ornament on the tree'
+          : `${total} photo ornaments on the tree`;
+
+    els.manageEmpty.hidden = total > 0;
+    if (total === 0) return;
+
+    ornaments.forEach((orn, idx) => {
+      const card = document.createElement('article');
+      card.className = 'manage-item';
+
+      const shapeName = shapes.SHAPE_LABELS[orn.shape] || 'Bauble';
+      const dateStr = formatDate(orn.created_at) || 'Recently added';
+
+      const shapeOptionsHtml = cfg.ALLOWED_SHAPES.map(
+        (s) =>
+          `<option value="${s}"${s === orn.shape ? ' selected' : ''}>${shapes.SHAPE_LABELS[s] || s}</option>`
+      ).join('');
+
+      card.innerHTML = `
+        <div class="manage-item-top">
+          <div class="manage-thumb">${shapes.buildOrnamentSvg(orn.shape, orn.publicUrl, `Ornament ${idx + 1}`)}</div>
+          <div class="manage-meta">
+            <h3 class="manage-item-title">Ornament #${idx + 1} (${shapeName})</h3>
+            <p class="manage-item-date">Added ${dateStr}</p>
+            <div class="manage-shape-row">
+              <label class="manage-shape-label" for="shape-sel-${orn.id}">Shape:</label>
+              <select id="shape-sel-${orn.id}" class="manage-shape-select">
+                ${shapeOptionsHtml}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="manage-item-actions">
+          <button type="button" class="btn btn-secondary btn-save-shape">Save Shape</button>
+          <button type="button" class="btn btn-outline btn-dl-item">⬇️ Download</button>
+          <button type="button" class="btn btn-danger btn-remove-item">🗑️ Remove</button>
+        </div>
+        <div class="manage-confirm-row" hidden>
+          <span>Remove this photo from the tree?</span>
+          <div class="manage-confirm-btns">
+            <button type="button" class="btn btn-danger btn-confirm-yes">Yes, Remove</button>
+            <button type="button" class="btn btn-outline btn-confirm-no">Cancel</button>
+          </div>
+        </div>
+      `;
+
+      const selectEl = card.querySelector('.manage-shape-select');
+      const thumbEl = card.querySelector('.manage-thumb');
+      const saveBtn = card.querySelector('.btn-save-shape');
+      const dlBtn = card.querySelector('.btn-dl-item');
+      const removeBtn = card.querySelector('.btn-remove-item');
+      const confirmRow = card.querySelector('.manage-confirm-row');
+      const yesBtn = card.querySelector('.btn-confirm-yes');
+      const noBtn = card.querySelector('.btn-confirm-no');
+
+      // Live preview when changing shape dropdown
+      selectEl.addEventListener('change', () => {
+        thumbEl.innerHTML = shapes.buildOrnamentSvg(
+          selectEl.value,
+          orn.publicUrl,
+          `Preview ornament ${idx + 1}`
+        );
+      });
+
+      saveBtn.addEventListener('click', async () => {
+        const nextShape = selectEl.value;
+        saveBtn.disabled = true;
+        setManageFeedback('');
+        try {
+          await window.TREE_API.updateOrnamentShape(orn.id, nextShape);
+          orn.shape = nextShape;
+          setManageFeedback(`Updated Ornament #${idx + 1} to ${shapes.SHAPE_LABELS[nextShape]}!`);
+          renderManageView();
+          renderTreePage();
+        } catch (err) {
+          setManageFeedback(err && err.message ? err.message : 'Could not update this photo.', true);
+          selectEl.value = orn.shape;
+          thumbEl.innerHTML = shapes.buildOrnamentSvg(orn.shape, orn.publicUrl, `Ornament ${idx + 1}`);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+
+      dlBtn.addEventListener('click', async () => {
+        dlBtn.disabled = true;
+        await downloadOrnamentFile(orn, (msg) => setManageFeedback(msg, false));
+        dlBtn.disabled = false;
+      });
+
+      removeBtn.addEventListener('click', () => {
+        confirmRow.hidden = false;
+      });
+      noBtn.addEventListener('click', () => {
+        confirmRow.hidden = true;
+      });
+      yesBtn.addEventListener('click', async () => {
+        yesBtn.disabled = true;
+        noBtn.disabled = true;
+        setManageFeedback('');
+        try {
+          await window.TREE_API.deleteOrnament(orn.id, orn.image_path);
+          ornaments = ornaments.filter((o) => o.id !== orn.id);
+          setManageFeedback('Photo removed from the tree.', false);
+          renderManageView();
+          renderTreePage();
+        } catch (err) {
+          setManageFeedback(err && err.message ? err.message : 'Could not remove this photo.', true);
+          confirmRow.hidden = true;
+        } finally {
+          yesBtn.disabled = false;
+          noBtn.disabled = false;
+        }
+      });
+
+      els.manageList.appendChild(card);
+    });
+  }
+
+  /* Actually downloads the file (blob -> object URL -> <a download>).
+   * Avoids cross-origin download attribute being ignored by browsers.
+   */
+  async function handleDownload() {
+    if (!activeModalOrnament || !activeModalOrnament.publicUrl) return;
+    els.modalDownloadBtn.disabled = true;
+    await downloadOrnamentFile(activeModalOrnament, (msg) => {
+      els.modalDownloadStatus.textContent = msg;
+    });
+    els.modalDownloadBtn.disabled = false;
   }
 
   function init() {
@@ -352,9 +506,30 @@
       if (window.TREE_UPLOAD) window.TREE_UPLOAD.reset();
       showView('upload');
     });
+    const goManageBtn = document.getElementById('btn-go-manage');
+    if (goManageBtn) {
+      goManageBtn.addEventListener('click', () => {
+        setManageFeedback('');
+        showView('manage');
+      });
+    }
+    const manageUploadBtn = document.getElementById('btn-manage-upload');
+    if (manageUploadBtn) {
+      manageUploadBtn.addEventListener('click', () => {
+        if (window.TREE_UPLOAD) window.TREE_UPLOAD.reset();
+        showView('upload');
+      });
+    }
     document.getElementById('btn-go-game').addEventListener('click', () => {
       showView('game');
     });
+    if (els.modalManageBtn) {
+      els.modalManageBtn.addEventListener('click', () => {
+        closeModal();
+        setManageFeedback('');
+        showView('manage');
+      });
+    }
     document.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.addEventListener('click', () => showView(btn.dataset.nav));
     });

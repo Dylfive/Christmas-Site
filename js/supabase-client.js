@@ -98,9 +98,74 @@
     return { imagePath, shape };
   }
 
+  async function updateOrnamentShape(id, shape) {
+    if (!id) throw new Error('Missing ornament ID.');
+    if (!cfg.ALLOWED_SHAPES.includes(shape)) {
+      throw new Error('Please choose a valid ornament shape.');
+    }
+
+    const sb = getClient();
+    const { data, error } = await sb
+      .from(cfg.TABLE_NAME)
+      .update({ shape })
+      .eq('id', id)
+      .select('id, shape');
+
+    if (error) {
+      console.error('Database update error:', error);
+      throw new Error(
+        'Editing shapes is currently turned off in Supabase. The tree organizer can enable UPDATE access or change it in the Supabase Dashboard.'
+      );
+    }
+    if (!data || data.length === 0) {
+      throw new Error(
+        'Could not save the new shape — Supabase permissions do not allow visitors to edit photos yet. Ask the tree organizer to enable UPDATE access or edit it in Supabase.'
+      );
+    }
+    return data[0];
+  }
+
+  async function deleteOrnament(id, imagePath) {
+    if (!id) throw new Error('Missing ornament ID.');
+    const sb = getClient();
+
+    // 1. Delete row from public.ornaments
+    const { data, error } = await sb
+      .from(cfg.TABLE_NAME)
+      .delete()
+      .eq('id', id)
+      .select('id');
+
+    if (error) {
+      console.error('Database delete error:', error);
+      throw new Error(
+        'Removing photos is currently turned off in Supabase. The tree organizer can enable DELETE access or remove it in the Supabase Dashboard.'
+      );
+    }
+    if (!data || data.length === 0) {
+      throw new Error(
+        'Could not remove this photo — Supabase permissions do not allow visitors to delete photos yet. Ask the tree organizer to enable DELETE access or remove it in Supabase.'
+      );
+    }
+
+    // 2. Best-effort delete from Storage bucket "ornaments"
+    if (imagePath) {
+      const { error: storageError } = await sb.storage
+        .from(cfg.STORAGE_BUCKET)
+        .remove([imagePath]);
+      if (storageError) {
+        console.warn('Storage delete warning (row was removed):', storageError);
+      }
+    }
+
+    return true;
+  }
+
   window.TREE_API = {
     fetchApprovedOrnaments,
     uploadOrnament,
+    updateOrnamentShape,
+    deleteOrnament,
     getPublicImageUrl,
   };
 })();

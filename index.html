@@ -105,6 +105,10 @@
           <span class="btn-icon" aria-hidden="true">📷</span>
           <span>Add a Photo</span>
         </button>
+        <button id="btn-go-manage" class="btn btn-outline-hero" type="button">
+          <span class="btn-icon" aria-hidden="true">🗂️</span>
+          <span>Manage Photos</span>
+        </button>
         <button id="btn-go-game" class="btn btn-secondary" type="button">
           <span class="btn-icon" aria-hidden="true">🎮</span>
           <span>Play</span>
@@ -269,6 +273,33 @@
     </section>
   </main>
 
+  <!-- ==================== MANAGE PHOTOS VIEW ==================== -->
+  <main id="view-manage" class="view" aria-label="Manage Photos" hidden>
+    <div class="subpage-header">
+      <button type="button" class="btn btn-back" data-nav="home">← Back to Tree</button>
+      <h2 class="subpage-title">Manage Photos</h2>
+    </div>
+
+    <section class="card manage-card">
+      <div class="manage-toolbar">
+        <p class="manage-summary" id="manage-summary">Loading photos…</p>
+        <button id="btn-manage-upload" type="button" class="btn btn-primary">
+          <span class="btn-icon" aria-hidden="true">📷</span>
+          <span>Upload a Photo</span>
+        </button>
+      </div>
+
+      <div id="manage-feedback" class="manage-feedback" role="status" aria-live="polite" hidden></div>
+
+      <div id="manage-list" class="manage-list" aria-live="polite"></div>
+
+      <div id="manage-empty" class="manage-empty" hidden>
+        <p>No approved photos are on the tree yet.</p>
+        <p class="helper-text">Tap <strong>Upload a Photo</strong> above to hang the first ornament!</p>
+      </div>
+    </section>
+  </main>
+
   <!-- ==================== GAME VIEW ==================== -->
   <main id="view-game" class="view" aria-label="Save the Tree Game" hidden>
     <div class="subpage-header">
@@ -343,6 +374,10 @@
         <button id="modal-download-btn" type="button" class="btn btn-primary">
           <span class="btn-icon" aria-hidden="true">⬇️</span>
           <span>Download Photo</span>
+        </button>
+        <button id="modal-manage-btn" type="button" class="btn btn-secondary">
+          <span class="btn-icon" aria-hidden="true">✏️</span>
+          <span>Edit / Remove</span>
         </button>
         <button type="button" class="btn btn-outline" data-close-modal="true">
           Back to Tree

@@ -43,6 +43,40 @@ js/app.js           # View routing, lights, pagination, modal & download
 4. Change `approved` from `false` to `true` and save.
 5. Refresh the website — the ornament will now appear on the tree!
 
+## Manage Photos Menu (Upload, Edit Shape, Download, Remove)
+
+The site includes an accessible **Manage Photos** button on the home screen (and **Edit / Remove** in each ornament popup).
+
+Because your original Supabase RLS rules only allow visitors to `INSERT` and `SELECT (approved = true)`, editing shapes (`UPDATE`) or removing photos (`DELETE`) from the website will show a friendly notice until you enable those policies in Supabase.
+
+If you want visitors on the site to be able to change ornament shapes and remove approved photos directly, run this SQL in **Supabase Dashboard → SQL Editor**:
+
+```sql
+-- Allow updating shape on approved ornaments
+create policy "Allow visitors to edit approved ornaments"
+  on public.ornaments
+  for update
+  to anon
+  using (approved = true)
+  with check (approved = true);
+
+-- Allow deleting approved ornaments
+create policy "Allow visitors to delete approved ornaments"
+  on public.ornaments
+  for delete
+  to anon
+  using (approved = true);
+
+-- Allow deleting image files from the ornaments bucket
+create policy "Allow visitors to delete ornament files"
+  on storage.objects
+  for delete
+  to anon
+  using (bucket_id = 'ornaments');
+```
+
+> **Note:** Only enable these anonymous `UPDATE`/`DELETE` policies if you're comfortable letting anyone with the site link edit or delete photos. For stricter moderation, leave them off and edit/remove photos in the Supabase Dashboard.
+
 ## Deploy to GitHub Pages
 
 1. **Create a GitHub repository** (for example, `christmas-tree`).
