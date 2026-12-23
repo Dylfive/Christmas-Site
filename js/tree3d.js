@@ -552,6 +552,41 @@
     return capGroup;
   }
 
+  /* Update UV coordinates on a PlaneGeometry so a texture center-crops without stretching */
+  function applyCoverUVs(geo, imgWidth, imgHeight, planeWidth, planeHeight) {
+    if (!imgWidth || !imgHeight) return;
+    const imgAspect = imgWidth / imgHeight;
+    const planeAspect = planeWidth / planeHeight;
+    let uScale = 1;
+    let vScale = 1;
+    if (imgAspect > planeAspect) {
+      // Image is wider than plane: crop sides
+      uScale = planeAspect / imgAspect;
+    } else {
+      // Image is taller than plane: crop top/bottom
+      vScale = imgAspect / planeAspect;
+    }
+    const uOffset = (1 - uScale) * 0.5;
+    const vOffset = (1 - vScale) * 0.5;
+    const uvs = geo.attributes.uv;
+    // Standard PlaneGeometry UV order: (0,1), (1,1), (0,0), (1,0)
+    uvs.setXY(0, uOffset, vOffset + vScale);
+    uvs.setXY(1, uOffset + uScale, vOffset + vScale);
+    uvs.setXY(2, uOffset, vOffset);
+    uvs.setXY(3, uOffset + uScale, vOffset);
+    uvs.needsUpdate = true;
+  }
+
+  /* Pick a stable festive bauble color from an ornament ID */
+  function getBaubleColor(id) {
+    const str = String(id || '0');
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = (hash * 31 + str.charCodeAt(i)) | 0;
+    }
+    return DECOR_BAUBLE_COLORS[Math.abs(hash) % DECOR_BAUBLE_COLORS.length];
+  }
+
   /* Build one real 3D ornament matching the user's chosen shape: sphere | frame | tree | gingerbread */
   function createOrnamentMesh(ornament) {
     const shapeType = cfg.ALLOWED_SHAPES.includes(ornament.shape) ? ornament.shape : 'sphere';
@@ -570,12 +605,17 @@
       metalness: 0.08,
     });
 
+    let onTextureLoaded = null;
+
     // Update texture asynchronously once downloaded from Supabase
     if (ornament.publicUrl) {
       loadPhotoTexture(ornament.publicUrl).then((tex) => {
         if (tex) {
           photoMat.map = tex;
           photoMat.needsUpdate = true;
+          if (onTextureLoaded && tex.image) {
+            onTextureLoaded(tex.image.width, tex.image.height);
+          }
         }
       });
     }
@@ -587,9 +627,11 @@
       frameBack.castShadow = true;
       root.add(frameBack);
 
-      const photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.6), photoMat);
+      const photoGeo = new THREE.PlaneGeometry(0.54, 0.6);
+      const photoPlane = new THREE.Mesh(photoGeo, photoMat);
       photoPlane.position.z = 0.044;
       root.add(photoPlane);
+      onTextureLoaded = (w, h) => applyCoverUVs(photoGeo, w, h, 0.54, 0.6);
 
       // Glossy glass sheen
       const glass = new THREE.Mesh(
@@ -707,38 +749,48 @@
       root.add(createGoldCap(0.41));
       hitMesh = torso;
     } else {
-      // Glossy glass sphere bauble with front-facing photo lens
+      // Solid glossy glass bauble with a small rectangular photo window mounted on the front
       const ball = new THREE.Mesh(
         new THREE.SphereGeometry(0.32, 24, 24),
         new THREE.MeshPhysicalMaterial({
-          color: 0xffffff,
-          map: photoMat.map,
-          roughness: 0.14,
-          metalness: 0.08,
+          color: getBaubleColor(ornament.id),
+          roughness: 0.18,
+          metalness: 0.55,
           clearcoat: 1.0,
           clearcoatRoughness: 0.08,
         })
       );
-      // Sync texture once loaded
-      if (ornament.publicUrl) {
-        loadPhotoTexture(ornament.publicUrl).then((tex) => {
-          if (tex) {
-            ball.material.map = tex;
-            ball.material.needsUpdate = true;
-          }
-        });
-      }
       ball.castShadow = true;
       root.add(ball);
 
-      // Front circular photo medallion so faces stay undistorted and sharp
-      const medallion = new THREE.Mesh(new THREE.CircleGeometry(0.28, 28), photoMat);
-      medallion.position.z = 0.185;
-      root.add(medallion);
+      // Gold rectangular bezel seated into the front of the bauble (front face sits at z = 0.33)
+      const winW = 0.34;
+      const winH = 0.28;
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.055, winH + 0.055, 0.09), goldMat);
+      bezel.position.z = 0.285;
+      root.add(bezel);
 
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 10, 28), goldMat);
-      rim.position.z = 0.185;
-      root.add(rim);
+      // Flat rectangular photo window sitting cleanly past the sphere radius (0.32) with zero warping
+      const photoGeo = new THREE.PlaneGeometry(winW, winH);
+      const photoPlane = new THREE.Mesh(photoGeo, photoMat);
+      photoPlane.position.z = 0.332;
+      root.add(photoPlane);
+      onTextureLoaded = (w, h) => applyCoverUVs(photoGeo, w, h, winW, winH);
+
+      // Subtle glossy glass sheen over the rectangular window
+      const glass = new THREE.Mesh(
+        new THREE.PlaneGeometry(winW, winH),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.1,
+          roughness: 0.06,
+          metalness: 0.1,
+          clearcoat: 1.0,
+        })
+      );
+      glass.position.z = 0.336;
+      root.add(glass);
 
       root.add(createGoldCap(0.34));
       hitMesh = ball;
