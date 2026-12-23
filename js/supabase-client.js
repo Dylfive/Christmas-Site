@@ -1,7 +1,7 @@
 /* Supabase client wrapper (supabase-js v2, publishable key only).
- * Visitors can ONLY:
+ * Visitors can:
  *   1. Upload JPEG/WebP files to public bucket "ornaments" (< 1 MB)
- *   2. Insert (image_path, shape) into public.ornaments — DO NOT chain .select()
+ *   2. Insert (image_path, shape, approved: true) into public.ornaments — DO NOT chain .select()
  *   3. Read approved rows (approved = true)
  */
 (function () {
@@ -82,12 +82,13 @@
       throw new Error('Could not upload your photo right now. Please check your internet and try again.');
     }
 
-    // 2. Insert metadata row WITHOUT chaining .select() (RLS blocks reading unapproved rows)
+    // 2. Insert metadata row with approved: true (no .select() needed)
     const { error: insertError } = await sb
       .from(cfg.TABLE_NAME)
       .insert({
         image_path: imagePath,
         shape: shape,
+        approved: true,
       });
 
     if (insertError) {

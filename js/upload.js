@@ -3,7 +3,7 @@
  *   2. Resize/compress in-browser to max 800px, under 300 KB (strips EXIF/location metadata)
  *   3. Pick shape with live SVG preview
  *   4. "Hang it on the tree" -> upload with random UUID filename
- *   5. Friendly confirmation that it will appear once approved
+ *   5. Friendly confirmation that it is now hanging on the tree
  */
 (function () {
   const cfg = window.TREE_CONFIG;
