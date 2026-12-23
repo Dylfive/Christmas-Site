@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Christmas Tree</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311302b'/%3E%3Cpolygon points='32,6 14,30 22,30 10,48 54,48 42,30 50,30' fill='%23217c4c'/%3E%3Crect x='27' y='48' width='10' height='10' rx='2' fill='%236c4223'/%3E%3Cpolygon points='32,3 34.5,10 42,10 36,14.5 38,21 32,17 26,21 28,14.5 22,10 29.5,10' fill='%23ffd35c'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="lights-warm">
+  <!-- Subtle SVG Snow Backdrop -->
+  <div class="snow-layer" aria-hidden="true"></div>
+
+  <!-- Shared SVG Clip Paths for Ornament Shapes (normalized to objectBoundingBox 0..1) -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- Classic rounded photo frame interior -->
+      <clipPath id="clip-frame" clipPathUnits="objectBoundingBox">
+        <rect x="0.10" y="0.12" width="0.80" height="0.76" rx="0.06" ry="0.06" />
+      </clipPath>
+
+      <!-- Round glass sphere bauble interior -->
+      <clipPath id="clip-sphere" clipPathUnits="objectBoundingBox">
+        <circle cx="0.5" cy="0.54" r="0.41" />
+      </clipPath>
+
+      <!-- Christmas tree cutout interior -->
+      <clipPath id="clip-tree" clipPathUnits="objectBoundingBox">
+        <path d="M0.50,0.12 C0.52,0.12 0.68,0.34 0.72,0.39 L0.62,0.39 C0.68,0.47 0.79,0.58 0.84,0.63 L0.70,0.63 C0.78,0.72 0.90,0.83 0.93,0.86 C0.94,0.88 0.92,0.90 0.89,0.90 L0.11,0.90 C0.08,0.90 0.06,0.88 0.07,0.86 C0.10,0.83 0.22,0.72 0.30,0.63 L0.16,0.63 C0.21,0.58 0.32,0.47 0.38,0.39 L0.28,0.39 C0.32,0.34 0.48,0.12 0.50,0.12 Z" />
+      </clipPath>
+
+      <!-- Gingerbread cookie silhouette -->
+      <clipPath id="clip-gingerbread" clipPathUnits="objectBoundingBox">
+        <path d="M0.50,0.08 C0.61,0.08 0.68,0.16 0.68,0.26 C0.68,0.33 0.64,0.38 0.59,0.41 C0.67,0.42 0.80,0.43 0.87,0.45 C0.93,0.47 0.95,0.55 0.91,0.60 C0.87,0.64 0.78,0.63 0.68,0.60 C0.69,0.68 0.73,0.78 0.78,0.86 C0.81,0.92 0.76,0.97 0.69,0.96 C0.63,0.96 0.57,0.90 0.50,0.81 C0.43,0.90 0.37,0.96 0.31,0.96 C0.24,0.97 0.19,0.92 0.22,0.86 C0.27,0.78 0.31,0.68 0.32,0.60 C0.22,0.63 0.13,0.64 0.09,0.60 C0.05,0.55 0.07,0.47 0.13,0.45 C0.20,0.43 0.33,0.42 0.41,0.41 C0.36,0.38 0.32,0.33 0.32,0.26 C0.32,0.16 0.39,0.08 0.50,0.08 Z" />
+      </clipPath>
+
+      <!-- Radial sheen for glass sphere -->
+      <radialGradient id="sphere-shine" cx="35%" cy="32%" r="60%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+        <stop offset="32%" stop-color="#ffffff" stop-opacity="0.14" />
+        <stop offset="72%" stop-color="#0b1f1a" stop-opacity="0.0" />
+        <stop offset="100%" stop-color="#061411" stop-opacity="0.30" />
+      </radialGradient>
+
+      <!-- Soft diagonal shine for frames and cutouts -->
+      <linearGradient id="glass-glint" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.38" />
+        <stop offset="28%" stop-color="#ffffff" stop-opacity="0.08" />
+        <stop offset="55%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="100%" stop-color="#000000" stop-opacity="0.14" />
+      </linearGradient>
+
+      <!-- Warm golden frame gradient -->
+      <linearGradient id="gold-frame" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffe7a0" />
+        <stop offset="35%" stop-color="#d8a232" />
+        <stop offset="70%" stop-color="#a87216" />
+        <stop offset="100%" stop-color="#f1c75b" />
+      </linearGradient>
+
+      <!-- Silver/gold bauble cap gradient -->
+      <linearGradient id="cap-metal" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#b98723" />
+        <stop offset="35%" stop-color="#ffe9a6" />
+        <stop offset="70%" stop-color="#d4a030" />
+        <stop offset="100%" stop-color="#8c6212" />
+      </linearGradient>
+
+      <!-- Tree bough gradients -->
+      <linearGradient id="pine-top" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#2e965b" />
+        <stop offset="100%" stop-color="#19663d" />
+      </linearGradient>
+      <linearGradient id="pine-mid" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#26844f" />
+        <stop offset="100%" stop-color="#145734" />
+      </linearGradient>
+      <linearGradient id="pine-bot" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#1f7344" />
+        <stop offset="100%" stop-color="#0f4528" />
+      </linearGradient>
+
+      <!-- Star glow -->
+      <radialGradient id="star-glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff4b8" stop-opacity="0.95" />
+        <stop offset="45%" stop-color="#ffd154" stop-opacity="0.45" />
+        <stop offset="100%" stop-color="#ffd154" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+  </svg>
+
+  <!-- ==================== HOME / TREE VIEW ==================== -->
+  <main id="view-home" class="view view-active" aria-label="Christmas Tree">
+    <header class="site-header">
+      <h1 class="site-title">Family Christmas Tree</h1>
+      <p class="site-subtitle">Tap any photo ornament to see it up close or save it.</p>
+      <div class="main-actions">
+        <button id="btn-go-upload" class="btn btn-primary" type="button">
+          <span class="btn-icon" aria-hidden="true">📷</span>
+          <span>Add a Photo</span>
+        </button>
+        <button id="btn-go-game" class="btn btn-secondary" type="button">
+          <span class="btn-icon" aria-hidden="true">🎮</span>
+          <span>Play</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Lights selector -->
+    <section class="lights-bar" aria-label="Tree lights setting">
+      <span class="lights-label">Lights:</span>
+      <div class="lights-options" role="radiogroup" aria-label="Twinkling light color">
+        <button type="button" class="pill-btn" data-lights="warm" role="radio" aria-checked="true">
+          <span class="swatch swatch-warm" aria-hidden="true"></span>
+          Warm White
+        </button>
+        <button type="button" class="pill-btn" data-lights="multi" role="radio" aria-checked="false">
+          <span class="swatch swatch-multi" aria-hidden="true"></span>
+          Multicolor
+        </button>
+        <button type="button" class="pill-btn" data-lights="off" role="radio" aria-checked="false">
+          <span class="swatch swatch-off" aria-hidden="true"></span>
+          Off
+        </button>
+        <button id="btn-music-toggle" type="button" class="pill-btn music-pill" aria-pressed="true">
+          🎵 Music On
+        </button>
+      </div>
+    </section>
+
+    <!-- Status banner (loading / empty / error) -->
+    <div id="tree-status" class="tree-status" role="status" aria-live="polite" hidden></div>
+
+    <!-- Pagination controls (top & bottom when multiple pages exist) -->
+    <nav id="tree-pager-top" class="pager" aria-label="Tree pages" hidden>
+      <button type="button" class="btn btn-pager" data-page-dir="-1">← Previous Tree</button>
+      <span class="pager-info" id="pager-info-top">Tree 1 of 1</span>
+      <button type="button" class="btn btn-pager" data-page-dir="1">Next Tree →</button>
+    </nav>
+
+    <!-- The Spinnable 3D Christmas Tree Stage (with automatic 2D SVG fallback) -->
+    <section class="tree-stage" aria-label="Decorated 3D Christmas tree">
+      <div class="tree-3d-shell">
+        <div id="tree-3d-container" class="tree-3d-container"></div>
+        <div id="tree-fallback-wrapper" class="tree-wrapper" hidden>
+          <div id="tree-art" class="tree-art"></div>
+          <div id="ornaments-layer" class="ornaments-layer" aria-live="polite"></div>
+        </div>
+        <div class="tree-controls-bar" aria-label="Spin tree controls">
+          <button id="btn-spin-left" type="button" class="pill-btn spin-btn" aria-label="Spin tree left">↺ Spin Left</button>
+          <button id="btn-toggle-spin" type="button" class="pill-btn spin-btn" aria-pressed="true">⏸ Pause Spin</button>
+          <button id="btn-spin-right" type="button" class="pill-btn spin-btn" aria-label="Spin tree right">Spin Right ↻</button>
+        </div>
+        <p class="spin-hint">Drag or swipe the tree to spin it 360° and see ornaments on every side!</p>
+      </div>
+    </section>
+
+    <!-- Pagination controls (bottom) -->
+    <nav id="tree-pager-bottom" class="pager" aria-label="Tree pages" hidden>
+      <button type="button" class="btn btn-pager" data-page-dir="-1">← Previous Tree</button>
+      <span class="pager-info" id="pager-info-bottom">Tree 1 of 1</span>
+      <button type="button" class="btn btn-pager" data-page-dir="1">Next Tree →</button>
+    </nav>
+  </main>
+
+  <!-- ==================== UPLOAD VIEW ==================== -->
+  <main id="view-upload" class="view" aria-label="Add a Photo Ornament" hidden>
+    <div class="subpage-header">
+      <button type="button" class="btn btn-back" data-nav="home">← Back to Tree</button>
+      <h2 class="subpage-title">Add a Photo</h2>
+    </div>
+
+    <section class="card upload-card">
+      <!-- Step indicator -->
+      <ol class="steps-bar" aria-label="Upload steps">
+        <li id="step-dot-1" class="step-item step-current">1. Pick Photo</li>
+        <li id="step-dot-2" class="step-item">2. Pick Shape</li>
+        <li id="step-dot-3" class="step-item">3. Hang It</li>
+      </ol>
+
+      <!-- Step 1: Pick photo -->
+      <div id="upload-step-pick" class="upload-step">
+        <p class="step-prompt">Choose a photo from your phone or computer.</p>
+        <input
+          id="photo-file-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/*"
+          class="visually-hidden"
+        />
+        <label for="photo-file-input" class="btn btn-primary btn-block pick-photo-label">
+          <span class="btn-icon" aria-hidden="true">🖼️</span>
+          <span>Choose a Photo</span>
+        </label>
+        <p class="helper-text">
+          Photos are shrunk right on your device so they upload fast and stay private (location info is removed automatically).
+        </p>
+      </div>
+
+      <!-- Step 2: Live Preview & Shape Picker -->
+      <div id="upload-step-preview" class="upload-step" hidden>
+        <p class="step-prompt">Pick a 3D ornament shape for the tree:</p>
+
+        <div class="preview-stage">
+          <div id="live-ornament-preview" class="live-ornament-preview" aria-label="Live ornament preview"></div>
+        </div>
+        <p class="preview-note">Shown as a shiny hanging ornament — it will hang in 3D on the pine branches once approved.</p>
+
+        <div class="shape-grid" role="radiogroup" aria-label="Ornament shape">
+          <button type="button" class="shape-btn" data-shape="sphere" role="radio" aria-checked="true">
+            <span class="shape-thumb" data-shape-thumb="sphere" aria-hidden="true"></span>
+            <span class="shape-name">Bauble</span>
+          </button>
+          <button type="button" class="shape-btn" data-shape="frame" role="radio" aria-checked="false">
+            <span class="shape-thumb" data-shape-thumb="frame" aria-hidden="true"></span>
+            <span class="shape-name">Frame</span>
+          </button>
+          <button type="button" class="shape-btn" data-shape="tree" role="radio" aria-checked="false">
+            <span class="shape-thumb" data-shape-thumb="tree" aria-hidden="true"></span>
+            <span class="shape-name">Tree</span>
+          </button>
+          <button type="button" class="shape-btn" data-shape="gingerbread" role="radio" aria-checked="false">
+            <span class="shape-thumb" data-shape-thumb="gingerbread" aria-hidden="true"></span>
+            <span class="shape-name">Gingerbread</span>
+          </button>
+        </div>
+
+        <p id="resize-info" class="helper-text" aria-live="polite"></p>
+
+        <div class="upload-actions">
+          <button id="btn-change-photo" type="button" class="btn btn-outline">
+            Pick a Different Photo
+          </button>
+          <button id="btn-submit-ornament" type="button" class="btn btn-primary btn-hang">
+            <span class="btn-icon" aria-hidden="true">🎄</span>
+            <span>Hang it on the tree</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 3: Success message -->
+      <div id="upload-step-done" class="upload-step upload-done" hidden>
+        <div class="done-badge" aria-hidden="true">⭐</div>
+        <h3 class="done-title">Thank you!</h3>
+        <p class="done-message">
+          Your photo has been sent. It will appear on the tree once it is approved.
+        </p>
+        <div class="upload-actions">
+          <button id="btn-upload-another" type="button" class="btn btn-secondary">
+            Add Another Photo
+          </button>
+          <button type="button" class="btn btn-primary" data-nav="home">
+            Back to Tree
+          </button>
+        </div>
+      </div>
+
+      <!-- Plain error message box -->
+      <div id="upload-error" class="alert-error" role="alert" hidden></div>
+      <div id="upload-busy" class="upload-busy" role="status" aria-live="polite" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="upload-busy-text">Preparing your photo…</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== GAME VIEW ==================== -->
+  <main id="view-game" class="view" aria-label="Save the Tree Game" hidden>
+    <div class="subpage-header">
+      <button type="button" class="btn btn-back" data-nav="home">← Back to Tree</button>
+      <h2 class="subpage-title">Protect the Tree!</h2>
+    </div>
+
+    <section class="game-shell card">
+      <div class="game-hud" aria-live="polite">
+        <div class="hud-pill">Score: <strong id="game-score">0</strong></div>
+        <div class="hud-pill">Wave: <strong id="game-wave">1</strong></div>
+        <div class="hud-pill" aria-label="Tree hearts">
+          Tree: <strong id="game-hearts">❤️❤️❤️</strong>
+        </div>
+        <button id="game-sound-btn" type="button" class="hud-sound-btn" aria-pressed="true" aria-label="Toggle sound effects">
+          🔊 Sound On
+        </button>
+      </div>
+
+      <div id="game-powerups-bar" class="powerups-bar" aria-live="polite">
+        <span class="powerup-legend">🍪 Shield</span>
+        <span class="powerup-legend">🍬 Triple</span>
+        <span class="powerup-legend">🦯 Fast</span>
+        <span class="powerup-legend">☕ +Heart</span>
+        <span class="powerup-legend">🔔 2×</span>
+        <span class="powerup-legend">🎁 Ultimate</span>
+      </div>
+
+      <div id="game-ultimates-active" class="ultimates-active-bar" hidden></div>
+
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="480" height="600" aria-label="Protect the Tree arcade game"></canvas>
+
+        <!-- Start / End overlay -->
+        <div id="game-overlay" class="game-overlay">
+          <h3 id="game-overlay-title" class="overlay-title">Ready to Defend the Tree?</h3>
+          <p id="game-overlay-msg" class="overlay-msg">
+            Slide left and right (or use Arrow keys). Auto-fire pops coal, snowmen, elves, ice brutes &amp; giant bosses! Catch golden gifts to choose 1 of 3 ultimates.
+          </p>
+          <button id="game-start-btn" type="button" class="btn btn-primary">
+            Start Game
+          </button>
+        </div>
+
+        <!-- Shiny Ultimate 3-Choice Picker Overlay -->
+        <div id="ultimate-overlay" class="ultimate-overlay" role="dialog" aria-modal="true" aria-labelledby="ultimate-title" hidden>
+          <h3 id="ultimate-title" class="ultimate-title">🎁 Choose Your Ultimate!</h3>
+          <p class="ultimate-sub">Pick 1 shiny upgrade (or press 1, 2, or 3):</p>
+          <div id="ultimate-choices" class="ultimate-choices"></div>
+        </div>
+      </div>
+
+      <!-- Large touch controls for phones/tablets -->
+      <div class="touch-controls" aria-label="Touch movement controls">
+        <button id="touch-left" type="button" class="touch-btn" aria-label="Move left">◀ Left</button>
+        <button id="touch-right" type="button" class="touch-btn" aria-label="Move right">Right ▶</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ORNAMENT LIGHTBOX MODAL ==================== -->
+  <div id="ornament-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-panel card">
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title">Christmas Ornament</h3>
+        <button id="modal-close-btn" type="button" class="btn btn-back modal-close" aria-label="Close">✕ Close</button>
+      </div>
+      <div id="modal-ornament-display" class="modal-ornament-display"></div>
+      <p id="modal-meta" class="helper-text"></p>
+      <div class="modal-actions">
+        <button id="modal-download-btn" type="button" class="btn btn-primary">
+          <span class="btn-icon" aria-hidden="true">⬇️</span>
+          <span>Download Photo</span>
+        </button>
+        <button type="button" class="btn btn-outline" data-close-modal="true">
+          Back to Tree
+        </button>
+      </div>
+      <p id="modal-download-status" class="helper-text" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <!-- supabase-js v2 & Three.js from jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/shapes.js"></script>
+  <script src="js/tree3d.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/upload.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

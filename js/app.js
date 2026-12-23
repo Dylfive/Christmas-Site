@@ -1,0 +1,393 @@
+/* Main Application Controller:
+ * - View routing: home | upload | game
+ * - Twinkling lights preference (warm | multi | off) saved in localStorage
+ * - Tree rendering & pagination (1 to 100+ ornaments)
+ * - Ornament lightbox modal with real Download button
+ */
+(function () {
+  const cfg = window.TREE_CONFIG;
+  const shapes = window.TREE_SHAPES;
+  const LIGHTS_KEY = 'christmas-tree-lights';
+
+  let ornaments = [];
+  let currentPage = 0;
+  let activeModalOrnament = null;
+  let lastFocusedEl = null;
+
+  const els = {};
+
+  let use3DTree = false;
+  let autoSpinEnabled = !(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  function cacheElements() {
+    els.views = {
+      home: document.getElementById('view-home'),
+      upload: document.getElementById('view-upload'),
+      game: document.getElementById('view-game'),
+    };
+    els.tree3dContainer = document.getElementById('tree-3d-container');
+    els.treeFallbackWrapper = document.getElementById('tree-fallback-wrapper');
+    els.treeArt = document.getElementById('tree-art');
+    els.ornamentsLayer = document.getElementById('ornaments-layer');
+    els.btnSpinLeft = document.getElementById('btn-spin-left');
+    els.btnSpinRight = document.getElementById('btn-spin-right');
+    els.btnToggleSpin = document.getElementById('btn-toggle-spin');
+    els.treeStatus = document.getElementById('tree-status');
+    els.pagerTop = document.getElementById('tree-pager-top');
+    els.pagerBottom = document.getElementById('tree-pager-bottom');
+    els.pagerInfoTop = document.getElementById('pager-info-top');
+    els.pagerInfoBottom = document.getElementById('pager-info-bottom');
+    els.lightsBtns = Array.from(document.querySelectorAll('[data-lights]'));
+
+    els.modal = document.getElementById('ornament-modal');
+    els.modalTitle = document.getElementById('modal-title');
+    els.modalDisplay = document.getElementById('modal-ornament-display');
+    els.modalMeta = document.getElementById('modal-meta');
+    els.modalCloseBtn = document.getElementById('modal-close-btn');
+    els.modalDownloadBtn = document.getElementById('modal-download-btn');
+    els.modalDownloadStatus = document.getElementById('modal-download-status');
+  }
+
+  function showView(viewName) {
+    Object.keys(els.views).forEach((name) => {
+      const isActive = name === viewName;
+      els.views[name].hidden = !isActive;
+      els.views[name].classList.toggle('view-active', isActive);
+    });
+
+    if (viewName === 'game') {
+      if (window.TREE_GAME) window.TREE_GAME.onEnter();
+      if (window.TREE_MUSIC) window.TREE_MUSIC.setTrack('game');
+    } else {
+      if (window.TREE_GAME) window.TREE_GAME.onLeave();
+      if (window.TREE_MUSIC) window.TREE_MUSIC.setTrack('tree');
+    }
+
+    if (viewName === 'home') {
+      loadOrnaments();
+      if (use3DTree && window.TREE_3D) {
+        setTimeout(() => window.TREE_3D.handleResize(), 40);
+      }
+    }
+
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function applyLightsMode(mode) {
+    const valid = ['warm', 'multi', 'off'].includes(mode) ? mode : 'warm';
+    document.body.classList.remove('lights-warm', 'lights-multi', 'lights-off');
+    document.body.classList.add(`lights-${valid}`);
+
+    els.lightsBtns.forEach((btn) => {
+      btn.setAttribute('aria-checked', String(btn.dataset.lights === valid));
+    });
+
+    if (use3DTree && window.TREE_3D) {
+      window.TREE_3D.applyLightsMode(valid);
+    }
+
+    try {
+      localStorage.setItem(LIGHTS_KEY, valid);
+    } catch (_) {
+      // Ignore storage errors in private browsing
+    }
+  }
+
+  function initLights() {
+    let saved = 'warm';
+    try {
+      const v = localStorage.getItem(LIGHTS_KEY);
+      if (v) saved = v;
+    } catch (_) {
+      // ignore
+    }
+    applyLightsMode(saved);
+    els.lightsBtns.forEach((btn) => {
+      btn.addEventListener('click', () => applyLightsMode(btn.dataset.lights));
+    });
+  }
+
+  function setTreeStatus(text) {
+    if (!text) {
+      els.treeStatus.hidden = true;
+      els.treeStatus.textContent = '';
+      return;
+    }
+    els.treeStatus.textContent = text;
+    els.treeStatus.hidden = false;
+  }
+
+  function renderTreePage() {
+    const perPage = cfg.ORNAMENTS_PER_PAGE;
+    const total = ornaments.length;
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
+
+    els.ornamentsLayer.innerHTML = '';
+
+    // Show/hide pagers only when more than 1 page
+    const showPager = totalPages > 1;
+    els.pagerTop.hidden = !showPager;
+    els.pagerBottom.hidden = !showPager;
+
+    if (showPager) {
+      const label = `Tree ${currentPage + 1} of ${totalPages} (${total} ornaments)`;
+      els.pagerInfoTop.textContent = label;
+      els.pagerInfoBottom.textContent = label;
+
+      document.querySelectorAll('[data-page-dir="-1"]').forEach((b) => {
+        b.disabled = currentPage === 0;
+      });
+      document.querySelectorAll('[data-page-dir="1"]').forEach((b) => {
+        b.disabled = currentPage >= totalPages - 1;
+      });
+    }
+
+    if (total === 0) {
+      setTreeStatus('Be the first to hang a photo on our tree! Tap "Add a Photo" above.');
+      if (use3DTree && window.TREE_3D) {
+        window.TREE_3D.setOrnaments([]);
+        return;
+      }
+      const decorSlots = [0, 1, 2, 3, 4, 5, 8, 9, 10];
+      decorSlots.forEach((slotIdx, i) => {
+        const slot = shapes.TREE_SLOTS[slotIdx];
+        const div = document.createElement('div');
+        div.className = 'ornament-decor';
+        div.style.left = `${slot.x}%`;
+        div.style.top = `${slot.y}%`;
+        div.innerHTML = shapes.buildDecorBaubleSvg(shapes.DECOR_COLORS[i % shapes.DECOR_COLORS.length]);
+        els.ornamentsLayer.appendChild(div);
+      });
+      return;
+    }
+
+    setTreeStatus('');
+    const start = currentPage * perPage;
+    const slice = ornaments.slice(start, start + perPage);
+
+    if (use3DTree && window.TREE_3D) {
+      window.TREE_3D.setOrnaments(slice);
+      return;
+    }
+
+    slice.forEach((orn, idx) => {
+      const slot = shapes.TREE_SLOTS[idx % shapes.TREE_SLOTS.length];
+      const shapeName = shapes.SHAPE_LABELS[orn.shape] || 'Bauble';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ornament-btn';
+      btn.style.left = `${slot.x}%`;
+      btn.style.top = `${slot.y}%`;
+      btn.setAttribute('aria-label', `Open ${shapeName} photo ornament #${start + idx + 1}`);
+      btn.innerHTML = shapes.buildOrnamentSvg(
+        orn.shape,
+        orn.publicUrl,
+        `Family photo ornament (${shapeName})`
+      );
+      btn.addEventListener('click', () => openModal(orn, btn));
+      els.ornamentsLayer.appendChild(btn);
+    });
+  }
+
+  async function loadOrnaments() {
+    if (ornaments.length === 0) {
+      setTreeStatus('Loading our family tree…');
+    }
+
+    try {
+      const rows = await window.TREE_API.fetchApprovedOrnaments();
+      ornaments = rows;
+      renderTreePage();
+    } catch (err) {
+      console.error(err);
+      setTreeStatus(err && err.message ? err.message : 'Could not load ornaments right now.');
+    }
+  }
+
+  function formatDate(isoString) {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  }
+
+  function openModal(ornament, triggerEl) {
+    activeModalOrnament = ornament;
+    lastFocusedEl = triggerEl || document.activeElement;
+
+    const shapeName = shapes.SHAPE_LABELS[ornament.shape] || 'Bauble';
+    els.modalTitle.textContent = `${shapeName} Ornament`;
+    els.modalDisplay.innerHTML = shapes.buildOrnamentSvg(
+      ornament.shape,
+      ornament.publicUrl,
+      `Enlarged ${shapeName} family photo ornament`
+    );
+
+    const dateStr = formatDate(ornament.created_at);
+    els.modalMeta.textContent = dateStr ? `Added ${dateStr}` : '';
+    els.modalDownloadStatus.textContent = '';
+
+    els.modal.hidden = false;
+    els.modalCloseBtn.focus();
+  }
+
+  function closeModal() {
+    if (els.modal.hidden) return;
+    els.modal.hidden = true;
+    activeModalOrnament = null;
+    els.modalDisplay.innerHTML = '';
+    els.modalDownloadStatus.textContent = '';
+    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+      lastFocusedEl.focus();
+    }
+  }
+
+  /* Actually downloads the file (blob -> object URL -> <a download>).
+   * Avoids cross-origin download attribute being ignored by browsers.
+   */
+  async function handleDownload() {
+    if (!activeModalOrnament || !activeModalOrnament.publicUrl) return;
+    els.modalDownloadBtn.disabled = true;
+    els.modalDownloadStatus.textContent = 'Saving photo…';
+
+    const pathParts = (activeModalOrnament.image_path || 'ornament.jpg').split('.');
+    const ext = pathParts.length > 1 ? pathParts.pop().toLowerCase() : 'jpg';
+    const fileName = `christmas-ornament-${activeModalOrnament.id || 'photo'}.${ext}`;
+
+    try {
+      const response = await fetch(activeModalOrnament.publicUrl, { mode: 'cors' });
+      if (!response.ok) {
+        throw new Error('Could not fetch the photo.');
+      }
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+      els.modalDownloadStatus.textContent = 'Photo saved!';
+    } catch (err) {
+      console.error('Download error:', err);
+      // Friendly fallback so grandparents/kids can still save it manually
+      window.open(activeModalOrnament.publicUrl, '_blank', 'noopener,noreferrer');
+      els.modalDownloadStatus.textContent = 'Opened the photo in a new tab. Right-click or press and hold to save it.';
+    } finally {
+      els.modalDownloadBtn.disabled = false;
+    }
+  }
+
+  function init() {
+    cacheElements();
+
+    // Try initializing the interactive 3D Three.js tree; fall back gracefully to 2D SVG if WebGL is unavailable
+    if (window.TREE_3D && els.tree3dContainer) {
+      use3DTree = window.TREE_3D.init(els.tree3dContainer, (orn) => openModal(orn));
+    }
+    if (use3DTree) {
+      els.treeFallbackWrapper.hidden = true;
+      els.tree3dContainer.hidden = false;
+      window.TREE_3D.setAutoSpin(autoSpinEnabled);
+      if (els.btnToggleSpin) {
+        els.btnToggleSpin.setAttribute('aria-pressed', String(autoSpinEnabled));
+        els.btnToggleSpin.textContent = autoSpinEnabled ? '⏸ Pause Spin' : '▶ Auto-Spin';
+      }
+      if (els.btnSpinLeft) {
+        els.btnSpinLeft.addEventListener('click', () => window.TREE_3D.spinBy(-Math.PI / 3));
+      }
+      if (els.btnSpinRight) {
+        els.btnSpinRight.addEventListener('click', () => window.TREE_3D.spinBy(Math.PI / 3));
+      }
+      if (els.btnToggleSpin) {
+        els.btnToggleSpin.addEventListener('click', () => {
+          autoSpinEnabled = !autoSpinEnabled;
+          window.TREE_3D.setAutoSpin(autoSpinEnabled);
+          els.btnToggleSpin.setAttribute('aria-pressed', String(autoSpinEnabled));
+          els.btnToggleSpin.textContent = autoSpinEnabled ? '⏸ Pause Spin' : '▶ Auto-Spin';
+        });
+      }
+    } else {
+      els.tree3dContainer.hidden = true;
+      els.treeFallbackWrapper.hidden = false;
+      els.treeArt.innerHTML = shapes.buildTreeSvg();
+      const ctrlBar = document.querySelector('.tree-controls-bar');
+      const hint = document.querySelector('.spin-hint');
+      if (ctrlBar) ctrlBar.hidden = true;
+      if (hint) hint.hidden = true;
+    }
+
+    // Initialize twinkling lights
+    initLights();
+
+    // Music toggle button (We Wish You a Merry Christmas on tree, Jingle Bells on game)
+    const musicBtn = document.getElementById('btn-music-toggle');
+    if (musicBtn && window.TREE_MUSIC) {
+      const syncMusicBtn = () => {
+        const isMuted = window.TREE_MUSIC.isMuted();
+        musicBtn.setAttribute('aria-pressed', String(!isMuted));
+        musicBtn.textContent = isMuted ? '🔇 Music Off' : '🎵 Music On';
+      };
+      syncMusicBtn();
+      musicBtn.addEventListener('click', () => {
+        window.TREE_MUSIC.toggleMute();
+        syncMusicBtn();
+      });
+      window.TREE_MUSIC.onChange(syncMusicBtn);
+    }
+
+    // Navigation buttons
+    document.getElementById('btn-go-upload').addEventListener('click', () => {
+      if (window.TREE_UPLOAD) window.TREE_UPLOAD.reset();
+      showView('upload');
+    });
+    document.getElementById('btn-go-game').addEventListener('click', () => {
+      showView('game');
+    });
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => showView(btn.dataset.nav));
+    });
+
+    // Pagination buttons
+    document.querySelectorAll('[data-page-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = Number(btn.dataset.pageDir);
+        currentPage += dir;
+        renderTreePage();
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+    });
+
+    // Modal handlers
+    els.modalCloseBtn.addEventListener('click', closeModal);
+    document.querySelectorAll('[data-close-modal="true"]').forEach((el) => {
+      el.addEventListener('click', closeModal);
+    });
+    els.modalDownloadBtn.addEventListener('click', handleDownload);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !els.modal.hidden) {
+        closeModal();
+      }
+    });
+
+    // Init upload & game modules
+    if (window.TREE_UPLOAD) window.TREE_UPLOAD.init();
+    if (window.TREE_GAME) window.TREE_GAME.init();
+
+    // Load ornaments immediately
+    loadOrnaments();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
