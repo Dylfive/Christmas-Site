@@ -387,6 +387,26 @@
     </div>
   </div>
 
+  <!-- ==================== DELETE CONFIRM MODAL ==================== -->
+  <div id="delete-confirm-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
+    <div class="modal-backdrop" data-close-delete-modal="true"></div>
+    <div class="modal-panel card delete-modal-panel">
+      <h3 id="delete-modal-title" class="modal-title delete-modal-title">Remove This Photo?</h3>
+      <div id="delete-modal-preview" class="delete-modal-preview"></div>
+      <p class="delete-modal-msg">
+        Are you sure you want to remove this ornament from the tree? This cannot be undone.
+      </p>
+      <div class="modal-actions">
+        <button id="delete-confirm-yes" type="button" class="btn btn-danger">
+          Yes, Remove Photo
+        </button>
+        <button id="delete-confirm-cancel" type="button" class="btn btn-outline" data-close-delete-modal="true">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- supabase-js v2 & Three.js from jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>

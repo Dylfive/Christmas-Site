@@ -12,6 +12,8 @@
   let ornaments = [];
   let currentPage = 0;
   let activeModalOrnament = null;
+  let pendingDeleteOrnament = null;
+  let pendingDeleteTrigger = null;
   let lastFocusedEl = null;
 
   const els = {};
@@ -33,6 +35,10 @@
     els.manageList = document.getElementById('manage-list');
     els.manageEmpty = document.getElementById('manage-empty');
     els.modalManageBtn = document.getElementById('modal-manage-btn');
+    els.deleteModal = document.getElementById('delete-confirm-modal');
+    els.deleteModalPreview = document.getElementById('delete-modal-preview');
+    els.deleteConfirmYes = document.getElementById('delete-confirm-yes');
+    els.deleteConfirmCancel = document.getElementById('delete-confirm-cancel');
     els.tree3dContainer = document.getElementById('tree-3d-container');
     els.treeFallbackWrapper = document.getElementById('tree-fallback-wrapper');
     els.treeArt = document.getElementById('tree-art');
@@ -304,6 +310,52 @@
     }
   }
 
+  function openDeleteConfirm(ornament, triggerEl) {
+    if (!els.deleteModal || !ornament) return;
+    pendingDeleteOrnament = ornament;
+    pendingDeleteTrigger = triggerEl || document.activeElement;
+    els.deleteModalPreview.innerHTML = shapes.buildOrnamentSvg(
+      ornament.shape,
+      ornament.publicUrl,
+      'Photo to be removed'
+    );
+    els.deleteConfirmYes.disabled = false;
+    els.deleteConfirmCancel.disabled = false;
+    els.deleteModal.hidden = false;
+    els.deleteConfirmCancel.focus();
+  }
+
+  function closeDeleteConfirm() {
+    if (!els.deleteModal || els.deleteModal.hidden) return;
+    els.deleteModal.hidden = true;
+    els.deleteModalPreview.innerHTML = '';
+    pendingDeleteOrnament = null;
+    if (pendingDeleteTrigger && typeof pendingDeleteTrigger.focus === 'function') {
+      pendingDeleteTrigger.focus();
+    }
+    pendingDeleteTrigger = null;
+  }
+
+  async function confirmDeleteOrnament() {
+    if (!pendingDeleteOrnament) return;
+    const orn = pendingDeleteOrnament;
+    els.deleteConfirmYes.disabled = true;
+    els.deleteConfirmCancel.disabled = true;
+    setManageFeedback('');
+
+    try {
+      await window.TREE_API.deleteOrnament(orn.id, orn.image_path);
+      ornaments = ornaments.filter((o) => o.id !== orn.id);
+      closeDeleteConfirm();
+      setManageFeedback('Photo removed from the tree.', false);
+      renderManageView();
+      renderTreePage();
+    } catch (err) {
+      closeDeleteConfirm();
+      setManageFeedback(err && err.message ? err.message : 'Could not remove this photo.', true);
+    }
+  }
+
   function renderManageView() {
     if (!els.manageList) return;
     els.manageList.innerHTML = '';
@@ -403,28 +455,7 @@
       });
 
       removeBtn.addEventListener('click', () => {
-        confirmRow.hidden = false;
-      });
-      noBtn.addEventListener('click', () => {
-        confirmRow.hidden = true;
-      });
-      yesBtn.addEventListener('click', async () => {
-        yesBtn.disabled = true;
-        noBtn.disabled = true;
-        setManageFeedback('');
-        try {
-          await window.TREE_API.deleteOrnament(orn.id, orn.image_path);
-          ornaments = ornaments.filter((o) => o.id !== orn.id);
-          setManageFeedback('Photo removed from the tree.', false);
-          renderManageView();
-          renderTreePage();
-        } catch (err) {
-          setManageFeedback(err && err.message ? err.message : 'Could not remove this photo.', true);
-          confirmRow.hidden = true;
-        } finally {
-          yesBtn.disabled = false;
-          noBtn.disabled = false;
-        }
+        openDeleteConfirm(orn, removeBtn);
       });
 
       els.manageList.appendChild(card);
@@ -550,9 +581,19 @@
       el.addEventListener('click', closeModal);
     });
     els.modalDownloadBtn.addEventListener('click', handleDownload);
+    if (els.deleteConfirmYes) {
+      els.deleteConfirmYes.addEventListener('click', confirmDeleteOrnament);
+    }
+    document.querySelectorAll('[data-close-delete-modal="true"]').forEach((el) => {
+      el.addEventListener('click', closeDeleteConfirm);
+    });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !els.modal.hidden) {
-        closeModal();
+      if (e.key === 'Escape') {
+        if (els.deleteModal && !els.deleteModal.hidden) {
+          closeDeleteConfirm();
+        } else if (!els.modal.hidden) {
+          closeModal();
+        }
       }
     });
 
