@@ -105,18 +105,32 @@
           <span class="btn-icon" aria-hidden="true">📷</span>
           <span>Add a Photo</span>
         </button>
-        <button id="btn-go-manage" class="btn btn-outline-hero" type="button">
-          <span class="btn-icon" aria-hidden="true">🗂️</span>
-          <span>Manage Photos</span>
-        </button>
-        <button id="btn-go-game" class="btn btn-secondary" type="button">
-          <span class="btn-icon" aria-hidden="true">🎮</span>
-          <span>Play</span>
-        </button>
       </div>
     </header>
 
-    <!-- Lights selector -->
+    <!-- Status banner (loading / empty / error / tree filled) -->
+    <div id="tree-status" class="tree-status" role="status" aria-live="polite" hidden></div>
+
+    <!-- Pixel & ASCII Christmas Tree Stage -->
+    <section class="tree-stage" aria-label="Decorated Pixel Christmas tree">
+      <div id="tree-retro-shell" class="tree-retro-shell">
+        <div id="tree-retro-container" class="tree-retro-container"></div>
+        <p class="spin-hint">Tap any hanging ornament on the tree to view it up close or save it!</p>
+      </div>
+    </section>
+
+    <div class="main-actions below-tree-actions">
+      <button id="btn-go-manage" class="btn btn-outline-hero" type="button">
+        <span class="btn-icon" aria-hidden="true">🗂️</span>
+        <span>Manage Photos</span>
+      </button>
+      <button id="btn-go-game" class="btn btn-secondary" type="button">
+        <span class="btn-icon" aria-hidden="true">🎮</span>
+        <span>Play</span>
+      </button>
+    </div>
+
+    <!-- Lights & music selector -->
     <section class="lights-bar" aria-label="Tree lights setting">
       <div class="lights-top-row">
         <span class="lights-label">Lights:</span>
@@ -137,28 +151,6 @@
             🎵 Music On
           </button>
         </div>
-      </div>
-    </section>
-
-    <!-- Growth Stage & Cap Progress Bar -->
-    <section class="tree-growth-bar" aria-label="Tree growth stage">
-      <div class="growth-summary">
-        <span id="growth-stage-badge" class="growth-stage-badge">🌱 Charlie Brown Sapling</span>
-        <span id="growth-count-label" class="growth-count-label">0 / 50 ornaments</span>
-      </div>
-      <div class="growth-track" aria-hidden="true">
-        <div id="growth-fill" class="growth-fill" style="width: 0%"></div>
-      </div>
-    </section>
-
-    <!-- Status banner (loading / empty / error / tree filled) -->
-    <div id="tree-status" class="tree-status" role="status" aria-live="polite" hidden></div>
-
-    <!-- Pixel & ASCII Christmas Tree Stage -->
-    <section class="tree-stage" aria-label="Decorated Pixel Christmas tree">
-      <div id="tree-retro-shell" class="tree-retro-shell">
-        <div id="tree-retro-container" class="tree-retro-container"></div>
-        <p class="spin-hint">Tap any hanging ornament on the tree to view it up close or save it!</p>
       </div>
     </section>
   </main>

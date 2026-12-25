@@ -139,6 +139,10 @@ body {
   gap: 14px;
 }
 
+.below-tree-actions {
+  margin: 14px auto 4px;
+}
+
 /* Buttons — large tap targets & clear contrast */
 .btn {
   display: inline-flex;
