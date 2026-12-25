@@ -118,62 +118,49 @@
 
     <!-- Lights selector -->
     <section class="lights-bar" aria-label="Tree lights setting">
-      <span class="lights-label">Lights:</span>
-      <div class="lights-options" role="radiogroup" aria-label="Twinkling light color">
-        <button type="button" class="pill-btn" data-lights="warm" role="radio" aria-checked="true">
-          <span class="swatch swatch-warm" aria-hidden="true"></span>
-          Warm White
-        </button>
-        <button type="button" class="pill-btn" data-lights="multi" role="radio" aria-checked="false">
-          <span class="swatch swatch-multi" aria-hidden="true"></span>
-          Multicolor
-        </button>
-        <button type="button" class="pill-btn" data-lights="off" role="radio" aria-checked="false">
-          <span class="swatch swatch-off" aria-hidden="true"></span>
-          Off
-        </button>
-        <button id="btn-music-toggle" type="button" class="pill-btn music-pill" aria-pressed="true">
-          🎵 Music On
-        </button>
+      <div class="lights-top-row">
+        <span class="lights-label">Lights:</span>
+        <div class="lights-options" role="radiogroup" aria-label="Twinkling light color">
+          <button type="button" class="pill-btn" data-lights="warm" role="radio" aria-checked="true">
+            <span class="swatch swatch-warm" aria-hidden="true"></span>
+            Warm White
+          </button>
+          <button type="button" class="pill-btn" data-lights="multi" role="radio" aria-checked="false">
+            <span class="swatch swatch-multi" aria-hidden="true"></span>
+            Multicolor
+          </button>
+          <button type="button" class="pill-btn" data-lights="off" role="radio" aria-checked="false">
+            <span class="swatch swatch-off" aria-hidden="true"></span>
+            Off
+          </button>
+          <button id="btn-music-toggle" type="button" class="pill-btn music-pill" aria-pressed="true">
+            🎵 Music On
+          </button>
+        </div>
       </div>
     </section>
 
-    <!-- Status banner (loading / empty / error) -->
+    <!-- Growth Stage & Cap Progress Bar -->
+    <section class="tree-growth-bar" aria-label="Tree growth stage">
+      <div class="growth-summary">
+        <span id="growth-stage-badge" class="growth-stage-badge">🌱 Charlie Brown Sapling</span>
+        <span id="growth-count-label" class="growth-count-label">0 / 50 ornaments</span>
+      </div>
+      <div class="growth-track" aria-hidden="true">
+        <div id="growth-fill" class="growth-fill" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Status banner (loading / empty / error / tree filled) -->
     <div id="tree-status" class="tree-status" role="status" aria-live="polite" hidden></div>
 
-    <!-- Pagination controls (top & bottom when multiple pages exist) -->
-    <nav id="tree-pager-top" class="pager" aria-label="Tree pages" hidden>
-      <button type="button" class="btn btn-pager" data-page-dir="-1">← Previous Tree</button>
-      <span class="pager-info" id="pager-info-top">Tree 1 of 1</span>
-      <button type="button" class="btn btn-pager" data-page-dir="1">Next Tree →</button>
-    </nav>
-
-    <!-- The Spinnable 3D Christmas Tree Stage (with automatic 2D SVG fallback) -->
-    <section class="tree-stage" aria-label="Decorated 3D Christmas tree">
-      <div class="tree-3d-shell">
-        <div id="tree-3d-container" class="tree-3d-container"></div>
-        <div id="tree-fallback-wrapper" class="tree-wrapper" hidden>
-          <div id="tree-art" class="tree-art"></div>
-          <div id="ornaments-layer" class="ornaments-layer" aria-live="polite"></div>
-        </div>
-        <div class="tree-controls-bar" aria-label="Tree view controls">
-          <button id="btn-spin-left" type="button" class="pill-btn spin-btn" aria-label="Spin tree left">↺ Spin</button>
-          <button id="btn-toggle-spin" type="button" class="pill-btn spin-btn" aria-pressed="true">⏸ Pause</button>
-          <button id="btn-spin-right" type="button" class="pill-btn spin-btn" aria-label="Spin tree right">Spin ↻</button>
-          <button id="btn-zoom-out" type="button" class="pill-btn spin-btn" aria-label="Zoom out">－ Zoom</button>
-          <button id="btn-zoom-in" type="button" class="pill-btn spin-btn" aria-label="Zoom in">＋ Zoom</button>
-          <button id="btn-reset-view" type="button" class="pill-btn spin-btn" aria-label="Reset tree view">⟲ Reset</button>
-        </div>
-        <p class="spin-hint">Drag to spin 360° • Scroll or pinch to zoom in close • Tap any ornament to view!</p>
+    <!-- Pixel & ASCII Christmas Tree Stage -->
+    <section class="tree-stage" aria-label="Decorated Pixel Christmas tree">
+      <div id="tree-retro-shell" class="tree-retro-shell">
+        <div id="tree-retro-container" class="tree-retro-container"></div>
+        <p class="spin-hint">Tap any hanging ornament on the tree to view it up close or save it!</p>
       </div>
     </section>
-
-    <!-- Pagination controls (bottom) -->
-    <nav id="tree-pager-bottom" class="pager" aria-label="Tree pages" hidden>
-      <button type="button" class="btn btn-pager" data-page-dir="-1">← Previous Tree</button>
-      <span class="pager-info" id="pager-info-bottom">Tree 1 of 1</span>
-      <button type="button" class="btn btn-pager" data-page-dir="1">Next Tree →</button>
-    </nav>
   </main>
 
   <!-- ==================== UPLOAD VIEW ==================== -->
@@ -184,6 +171,11 @@
     </div>
 
     <section class="card upload-card">
+      <div id="upload-full-notice" class="upload-full-notice" role="status" hidden>
+        <strong>🎄 Tree Filled (50 / 50 ornaments)!</strong>
+        <span>Our tree has reached its 50-ornament limit. You can remove an existing ornament in <strong>Manage Photos</strong> to make room for a new one.</span>
+      </div>
+
       <!-- Step indicator -->
       <ol class="steps-bar" aria-label="Upload steps">
         <li id="step-dot-1" class="step-item step-current">1. Pick Photo</li>
@@ -353,6 +345,22 @@
           <p class="ultimate-sub">Pick 1 shiny upgrade (or press 1, 2, or 3):</p>
           <div id="ultimate-choices" class="ultimate-choices"></div>
         </div>
+
+        <!-- Victory Scoreboard Overlay (After Defeating Krampus on Wave 25) -->
+        <div id="victory-overlay" class="victory-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+          <div id="victory-record-badge" class="victory-record-badge" hidden>🎉 NEW FAMILY RECORD!</div>
+          <h3 id="victory-title" class="victory-title">🎄 Krampus Defeated!</h3>
+          <p id="victory-sub" class="victory-sub">Christmas is saved! Here is your final score breakdown:</p>
+          <div id="victory-bonus-list" class="victory-bonus-list"></div>
+          <div class="victory-total-row">
+            <span>Final Score</span>
+            <strong id="victory-final-score">0</strong>
+          </div>
+          <p id="victory-best-line" class="victory-best-line"></p>
+          <button id="victory-play-again-btn" type="button" class="btn btn-primary">
+            Play Again
+          </button>
+        </div>
       </div>
 
       <!-- Large touch controls for phones/tablets -->
@@ -410,12 +418,11 @@
     </div>
   </div>
 
-  <!-- supabase-js v2 & Three.js from jsDelivr CDN -->
+  <!-- supabase-js v2 from jsDelivr CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/shapes.js"></script>
-  <script src="js/tree3d.js"></script>
+  <script src="js/tree-retro.js"></script>
   <script src="js/music.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/upload.js"></script>

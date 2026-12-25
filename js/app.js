@@ -1,7 +1,7 @@
 /* Main Application Controller:
- * - View routing: home | upload | game
- * - Twinkling lights preference (warm | multi | off) saved in localStorage
- * - Tree rendering & pagination (1 to 100+ ornaments)
+ * - View routing: home | upload | manage | game
+ * - Twinkling lights preference saved in localStorage
+ * - Pixel & ASCII growth stages (0-5 tiny, 6-12 small, 13-30 medium, 31-50 large, capped at 50)
  * - Ornament lightbox modal with real Download button
  */
 (function () {
@@ -10,7 +10,6 @@
   const LIGHTS_KEY = 'christmas-tree-lights';
 
   let ornaments = [];
-  let currentPage = 0;
   let activeModalOrnament = null;
   let pendingDeleteOrnament = null;
   let pendingDeleteTrigger = null;
@@ -18,10 +17,7 @@
 
   const els = {};
 
-  let use3DTree = false;
-  let autoSpinEnabled = !(
-    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  let useRetroTree = false;
 
   function cacheElements() {
     els.views = {
@@ -39,21 +35,12 @@
     els.deleteModalPreview = document.getElementById('delete-modal-preview');
     els.deleteConfirmYes = document.getElementById('delete-confirm-yes');
     els.deleteConfirmCancel = document.getElementById('delete-confirm-cancel');
-    els.tree3dContainer = document.getElementById('tree-3d-container');
-    els.treeFallbackWrapper = document.getElementById('tree-fallback-wrapper');
-    els.treeArt = document.getElementById('tree-art');
-    els.ornamentsLayer = document.getElementById('ornaments-layer');
-    els.btnSpinLeft = document.getElementById('btn-spin-left');
-    els.btnSpinRight = document.getElementById('btn-spin-right');
-    els.btnToggleSpin = document.getElementById('btn-toggle-spin');
-    els.btnZoomIn = document.getElementById('btn-zoom-in');
-    els.btnZoomOut = document.getElementById('btn-zoom-out');
-    els.btnResetView = document.getElementById('btn-reset-view');
+    els.treeRetroShell = document.getElementById('tree-retro-shell');
+    els.treeRetroContainer = document.getElementById('tree-retro-container');
+    els.growthStageBadge = document.getElementById('growth-stage-badge');
+    els.growthCountLabel = document.getElementById('growth-count-label');
+    els.growthFill = document.getElementById('growth-fill');
     els.treeStatus = document.getElementById('tree-status');
-    els.pagerTop = document.getElementById('tree-pager-top');
-    els.pagerBottom = document.getElementById('tree-pager-bottom');
-    els.pagerInfoTop = document.getElementById('pager-info-top');
-    els.pagerInfoBottom = document.getElementById('pager-info-bottom');
     els.lightsBtns = Array.from(document.querySelectorAll('[data-lights]'));
 
     els.modal = document.getElementById('ornament-modal');
@@ -82,12 +69,18 @@
 
     if (viewName === 'home') {
       loadOrnaments();
-      if (use3DTree && window.TREE_3D) {
-        setTimeout(() => window.TREE_3D.handleResize(), 40);
+      if (window.TREE_RETRO) {
+        window.TREE_RETRO.setActive(true);
       }
     } else if (viewName === 'manage') {
+      if (window.TREE_RETRO) window.TREE_RETRO.setActive(false);
       renderManageView();
       loadOrnaments().then(() => renderManageView());
+    } else if (viewName === 'upload') {
+      if (window.TREE_RETRO) window.TREE_RETRO.setActive(false);
+      syncUploadFullNotice();
+    } else {
+      if (window.TREE_RETRO) window.TREE_RETRO.setActive(false);
     }
 
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -102,14 +95,23 @@
       btn.setAttribute('aria-checked', String(btn.dataset.lights === valid));
     });
 
-    if (use3DTree && window.TREE_3D) {
-      window.TREE_3D.applyLightsMode(valid);
+    if (useRetroTree && window.TREE_RETRO) {
+      window.TREE_RETRO.applyLightsMode(valid);
     }
 
     try {
       localStorage.setItem(LIGHTS_KEY, valid);
     } catch (_) {
       // Ignore storage errors in private browsing
+    }
+  }
+
+  function syncUploadFullNotice() {
+    const isFull = ornaments.length >= cfg.MAX_ORNAMENTS;
+    const notice = document.getElementById('upload-full-notice');
+    if (notice) notice.hidden = !isFull;
+    if (window.TREE_UPLOAD && typeof window.TREE_UPLOAD.setTreeFull === 'function') {
+      window.TREE_UPLOAD.setTreeFull(isFull);
     }
   }
 
@@ -138,77 +140,40 @@
   }
 
   function renderTreePage() {
-    const perPage = cfg.ORNAMENTS_PER_PAGE;
-    const total = ornaments.length;
-    const totalPages = Math.max(1, Math.ceil(total / perPage));
-    currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
+    const maxOrns = cfg.MAX_ORNAMENTS || 50;
+    const realCapped = Math.min(maxOrns, ornaments.length);
+    const activeStageObj = cfg.getStageForCount(realCapped);
+    const stageId = activeStageObj.id;
 
-    els.ornamentsLayer.innerHTML = '';
-
-    // Show/hide pagers only when more than 1 page
-    const showPager = totalPages > 1;
-    els.pagerTop.hidden = !showPager;
-    els.pagerBottom.hidden = !showPager;
-
-    if (showPager) {
-      const label = `Tree ${currentPage + 1} of ${totalPages} (${total} ornaments)`;
-      els.pagerInfoTop.textContent = label;
-      els.pagerInfoBottom.textContent = label;
-
-      document.querySelectorAll('[data-page-dir="-1"]').forEach((b) => {
-        b.disabled = currentPage === 0;
-      });
-      document.querySelectorAll('[data-page-dir="1"]').forEach((b) => {
-        b.disabled = currentPage >= totalPages - 1;
-      });
+    // Update growth bar & cap progress
+    if (els.growthStageBadge) {
+      els.growthStageBadge.textContent = `${activeStageObj.icon} ${activeStageObj.name}`;
+      els.growthStageBadge.classList.toggle('is-full', realCapped >= maxOrns);
+    }
+    if (els.growthCountLabel) {
+      els.growthCountLabel.textContent =
+        realCapped >= maxOrns ? '🎉 Tree Filled! (50 / 50)' : `${realCapped} / ${maxOrns} ornaments`;
+    }
+    if (els.growthFill) {
+      els.growthFill.style.width = `${Math.round((realCapped / maxOrns) * 100)}%`;
     }
 
-    if (total === 0) {
-      setTreeStatus('Be the first to hang a photo on our tree! Tap "Add a Photo" above.');
-      if (use3DTree && window.TREE_3D) {
-        window.TREE_3D.setOrnaments([]);
-        return;
-      }
-      const decorSlots = [0, 1, 2, 3, 4, 5, 8, 9, 10];
-      decorSlots.forEach((slotIdx, i) => {
-        const slot = shapes.TREE_SLOTS[slotIdx];
-        const div = document.createElement('div');
-        div.className = 'ornament-decor';
-        div.style.left = `${slot.x}%`;
-        div.style.top = `${slot.y}%`;
-        div.innerHTML = shapes.buildDecorBaubleSvg(shapes.DECOR_COLORS[i % shapes.DECOR_COLORS.length]);
-        els.ornamentsLayer.appendChild(div);
-      });
-      return;
-    }
+    const displayList = ornaments.slice(0, maxOrns);
 
-    setTreeStatus('');
-    const start = currentPage * perPage;
-    const slice = ornaments.slice(start, start + perPage);
-
-    if (use3DTree && window.TREE_3D) {
-      window.TREE_3D.setOrnaments(slice);
-      return;
-    }
-
-    slice.forEach((orn, idx) => {
-      const slot = shapes.TREE_SLOTS[idx % shapes.TREE_SLOTS.length];
-      const shapeName = shapes.SHAPE_LABELS[orn.shape] || 'Bauble';
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ornament-btn';
-      btn.style.left = `${slot.x}%`;
-      btn.style.top = `${slot.y}%`;
-      btn.setAttribute('aria-label', `Open ${shapeName} photo ornament #${start + idx + 1}`);
-      btn.innerHTML = shapes.buildOrnamentSvg(
-        orn.shape,
-        orn.publicUrl,
-        `Family photo ornament (${shapeName})`
+    // Status message
+    if (ornaments.length === 0) {
+      setTreeStatus(
+        'Our little Charlie Brown tree is ready! Tap "Add a Photo" above to hang the first ornament.'
       );
-      btn.addEventListener('click', () => openModal(orn, btn));
-      els.ornamentsLayer.appendChild(btn);
-    });
+    } else if (ornaments.length >= maxOrns) {
+      setTreeStatus('🎄 Tree Filled! All 50 ornament spots on the tree are full.');
+    } else {
+      setTreeStatus('');
+    }
+
+    if (useRetroTree && window.TREE_RETRO) {
+      window.TREE_RETRO.setOrnaments(displayList, stageId, realCapped);
+    }
   }
 
   async function loadOrnaments() {
@@ -220,6 +185,7 @@
       const rows = await window.TREE_API.fetchApprovedOrnaments();
       ornaments = rows;
       renderTreePage();
+      syncUploadFullNotice();
     } catch (err) {
       console.error(err);
       setTreeStatus(err && err.message ? err.message : 'Could not load ornaments right now.');
@@ -480,52 +446,12 @@
   function init() {
     cacheElements();
 
-    // Try initializing the interactive 3D Three.js tree; fall back gracefully to 2D SVG if WebGL is unavailable
-    if (window.TREE_3D && els.tree3dContainer) {
-      use3DTree = window.TREE_3D.init(els.tree3dContainer, (orn) => openModal(orn));
-    }
-    if (use3DTree) {
-      els.treeFallbackWrapper.hidden = true;
-      els.tree3dContainer.hidden = false;
-      window.TREE_3D.setAutoSpin(autoSpinEnabled);
-      if (els.btnToggleSpin) {
-        els.btnToggleSpin.setAttribute('aria-pressed', String(autoSpinEnabled));
-        els.btnToggleSpin.textContent = autoSpinEnabled ? '⏸ Pause Spin' : '▶ Auto-Spin';
-      }
-      if (els.btnSpinLeft) {
-        els.btnSpinLeft.addEventListener('click', () => window.TREE_3D.spinBy(-Math.PI / 3));
-      }
-      if (els.btnSpinRight) {
-        els.btnSpinRight.addEventListener('click', () => window.TREE_3D.spinBy(Math.PI / 3));
-      }
-      if (els.btnZoomIn) {
-        els.btnZoomIn.addEventListener('click', () => window.TREE_3D.zoomBy(-0.18));
-      }
-      if (els.btnZoomOut) {
-        els.btnZoomOut.addEventListener('click', () => window.TREE_3D.zoomBy(0.18));
-      }
-      if (els.btnResetView) {
-        els.btnResetView.addEventListener('click', () => window.TREE_3D.resetView());
-      }
-      if (els.btnToggleSpin) {
-        els.btnToggleSpin.addEventListener('click', () => {
-          autoSpinEnabled = !autoSpinEnabled;
-          window.TREE_3D.setAutoSpin(autoSpinEnabled);
-          els.btnToggleSpin.setAttribute('aria-pressed', String(autoSpinEnabled));
-          els.btnToggleSpin.textContent = autoSpinEnabled ? '⏸ Pause Spin' : '▶ Auto-Spin';
-        });
-      }
-    } else {
-      els.tree3dContainer.hidden = true;
-      els.treeFallbackWrapper.hidden = false;
-      els.treeArt.innerHTML = shapes.buildTreeSvg();
-      const ctrlBar = document.querySelector('.tree-controls-bar');
-      const hint = document.querySelector('.spin-hint');
-      if (ctrlBar) ctrlBar.hidden = true;
-      if (hint) hint.hidden = true;
+    if (window.TREE_RETRO && els.treeRetroContainer) {
+      useRetroTree = window.TREE_RETRO.init(els.treeRetroContainer, (orn, btn) => openModal(orn, btn));
+      window.TREE_RETRO.setBulbGlow(200);
+      window.TREE_RETRO.setActive(true);
     }
 
-    // Initialize twinkling lights
     initLights();
 
     // Music toggle button (We Wish You a Merry Christmas on tree, Jingle Bells on game)
@@ -575,16 +501,6 @@
     }
     document.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.addEventListener('click', () => showView(btn.dataset.nav));
-    });
-
-    // Pagination buttons
-    document.querySelectorAll('[data-page-dir]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dir = Number(btn.dataset.pageDir);
-        currentPage += dir;
-        renderTreePage();
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      });
     });
 
     // Modal handlers

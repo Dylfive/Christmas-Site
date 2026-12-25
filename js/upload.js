@@ -13,6 +13,7 @@
   let processedBlob = null;
   let previewObjectUrl = null;
   let isUploading = false;
+  let isTreeFull = false;
 
   const els = {};
 
@@ -197,7 +198,23 @@
     }
   }
 
+  function setTreeFull(full) {
+    isTreeFull = Boolean(full);
+    if (!els.fileInput) return;
+    els.fileInput.disabled = isTreeFull || isUploading;
+    if (els.btnSubmit) els.btnSubmit.disabled = isTreeFull || isUploading;
+    const pickLabel = document.querySelector('.pick-photo-label');
+    if (pickLabel) {
+      pickLabel.style.opacity = isTreeFull ? '0.45' : '';
+      pickLabel.style.pointerEvents = isTreeFull ? 'none' : '';
+    }
+  }
+
   async function handleSubmit() {
+    if (isTreeFull) {
+      showError('The tree is filled with 50 ornaments! Remove one in Manage Photos to add another.');
+      return;
+    }
     if (isUploading || !processedBlob) {
       showError('Please pick a photo first.');
       return;
@@ -249,5 +266,6 @@
   window.TREE_UPLOAD = {
     init,
     reset: resetToPick,
+    setTreeFull,
   };
 })();
