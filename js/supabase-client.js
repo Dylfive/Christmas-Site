@@ -162,11 +162,62 @@
     return true;
   }
 
+  async function fetchLeaderboard(limit) {
+    const sb = getClient();
+    const rowLimit = Number(limit) || cfg.LEADERBOARD_LIMIT || 10;
+    const { data, error } = await sb
+      .from(cfg.LEADERBOARD_TABLE || 'leaderboard')
+      .select('initials, score, wave, updated_at')
+      .order('score', { ascending: false })
+      .order('updated_at', { ascending: true })
+      .limit(rowLimit);
+
+    if (error) {
+      console.error('Leaderboard fetch error:', error);
+      throw new Error('Could not load the leaderboard right now.');
+    }
+    return data || [];
+  }
+
+  async function submitLeaderboardScore(initials, score, wave) {
+    const cleanInitials = String(initials || '')
+      .toUpperCase()
+      .replace(/[^A-Z]/g, '')
+      .slice(0, 3);
+    if (!/^[A-Z]{3}$/.test(cleanInitials)) {
+      throw new Error('Please enter exactly 3 letters (A–Z).');
+    }
+
+    const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+    const cleanWave = Math.max(1, Math.min(25, Math.floor(Number(wave) || 1)));
+
+    const sb = getClient();
+    const { data, error } = await sb.rpc('submit_leaderboard_score', {
+      p_initials: cleanInitials,
+      p_score: cleanScore,
+      p_wave: cleanWave,
+    });
+
+    if (error) {
+      console.error('Leaderboard submit error:', error);
+      throw new Error('Could not save your score right now. Please try again in a moment.');
+    }
+
+    return {
+      initials: cleanInitials,
+      score: cleanScore,
+      wave: cleanWave,
+      isNewPersonalBest: Boolean(data),
+    };
+  }
+
   window.TREE_API = {
     fetchApprovedOrnaments,
     uploadOrnament,
     updateOrnamentShape,
     deleteOrnament,
     getPublicImageUrl,
+    fetchLeaderboard,
+    submitLeaderboardScore,
   };
 })();

@@ -345,6 +345,26 @@
           <p id="game-overlay-msg" class="overlay-msg">
             Slide left and right (or use Arrow keys). Auto-fire pops coal, snowmen, elves, ice brutes &amp; giant bosses! Catch golden gifts to choose 1 of 3 ultimates.
           </p>
+          <form id="gameover-lb-form" class="arcade-entry-form" hidden>
+            <label for="gameover-initials" class="arcade-entry-label">Enter 3 initials for the leaderboard:</label>
+            <div class="arcade-entry-row">
+              <input
+                id="gameover-initials"
+                type="text"
+                maxlength="3"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="AAA"
+                class="arcade-initials-input"
+                aria-label="3-letter arcade initials"
+              />
+              <button id="gameover-lb-submit" type="submit" class="btn btn-secondary btn-save-score">
+                Save Score
+              </button>
+            </div>
+            <p id="gameover-lb-status" class="arcade-entry-status" role="status" aria-live="polite"></p>
+          </form>
           <button id="game-start-btn" type="button" class="btn btn-primary">
             Start Game
           </button>
@@ -368,6 +388,26 @@
             <strong id="victory-final-score">0</strong>
           </div>
           <p id="victory-best-line" class="victory-best-line"></p>
+          <form id="victory-lb-form" class="arcade-entry-form arcade-entry-compact">
+            <label for="victory-initials" class="arcade-entry-label">Save to Arcade Leaderboard:</label>
+            <div class="arcade-entry-row">
+              <input
+                id="victory-initials"
+                type="text"
+                maxlength="3"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="AAA"
+                class="arcade-initials-input"
+                aria-label="3-letter arcade initials"
+              />
+              <button id="victory-lb-submit" type="submit" class="btn btn-secondary btn-save-score">
+                Save
+              </button>
+            </div>
+            <p id="victory-lb-status" class="arcade-entry-status" role="status" aria-live="polite"></p>
+          </form>
           <button id="victory-play-again-btn" type="button" class="btn btn-primary">
             Play Again
           </button>
@@ -379,6 +419,18 @@
         <button id="touch-left" type="button" class="touch-btn" aria-label="Move left">◀ Left</button>
         <button id="touch-right" type="button" class="touch-btn" aria-label="Move right">Right ▶</button>
       </div>
+
+      <!-- Arcade High Score Leaderboard -->
+      <section class="leaderboard-card" aria-label="Arcade high score leaderboard">
+        <div class="leaderboard-header">
+          <h3 class="leaderboard-title">🏆 High Scores</h3>
+          <button id="leaderboard-refresh-btn" type="button" class="pill-btn leaderboard-refresh-btn" aria-label="Refresh leaderboard">
+            ↻ Refresh
+          </button>
+        </div>
+        <p id="leaderboard-status" class="leaderboard-status" role="status" aria-live="polite">Loading scores…</p>
+        <ol id="leaderboard-list" class="leaderboard-list" hidden></ol>
+      </section>
     </section>
   </main>
 

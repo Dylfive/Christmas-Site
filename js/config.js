@@ -7,6 +7,8 @@ window.TREE_CONFIG = {
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_kw6ZPOiNb22B3YQco5CkJw_zhO4uVD4',
   STORAGE_BUCKET: 'ornaments',
   TABLE_NAME: 'ornaments',
+  LEADERBOARD_TABLE: 'leaderboard',
+  LEADERBOARD_LIMIT: 10,
   MAX_IMAGE_DIMENSION: 800,
   MAX_IMAGE_BYTES: 300 * 1024, // 300 KB (bucket allows up to 1 MB)
   MAX_ORNAMENTS: 50,

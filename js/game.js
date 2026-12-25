@@ -18,6 +18,7 @@
   const MAX_SFX_GAP_MS = 45;
   const FINAL_BOSS_WAVE = 25;
   const BEST_SCORE_KEY = 'christmas-tree-best-score';
+  const INITIALS_KEY = 'christmas-tree-arcade-initials';
   const REDUCED_MOTION =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -184,6 +185,143 @@
     els.victoryFinalScore = document.getElementById('victory-final-score');
     els.victoryBestLine = document.getElementById('victory-best-line');
     els.victoryPlayAgainBtn = document.getElementById('victory-play-again-btn');
+    els.goLbForm = document.getElementById('gameover-lb-form');
+    els.goInitials = document.getElementById('gameover-initials');
+    els.goLbSubmit = document.getElementById('gameover-lb-submit');
+    els.goLbStatus = document.getElementById('gameover-lb-status');
+    els.vicLbForm = document.getElementById('victory-lb-form');
+    els.vicInitials = document.getElementById('victory-initials');
+    els.vicLbSubmit = document.getElementById('victory-lb-submit');
+    els.vicLbStatus = document.getElementById('victory-lb-status');
+    els.lbList = document.getElementById('leaderboard-list');
+    els.lbStatus = document.getElementById('leaderboard-status');
+    els.lbRefreshBtn = document.getElementById('leaderboard-refresh-btn');
+  }
+
+  let lastSavedInitials = '';
+  let leaderboardHighlight = '';
+  let submittedThisRun = false;
+
+  function loadSavedInitials() {
+    if (lastSavedInitials) return lastSavedInitials;
+    try {
+      const v = String(localStorage.getItem(INITIALS_KEY) || '')
+        .toUpperCase()
+        .replace(/[^A-Z]/g, '')
+        .slice(0, 3);
+      lastSavedInitials = v;
+      return v;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function sanitizeInitialsInput(inputEl) {
+    if (!inputEl) return '';
+    const cleaned = inputEl.value
+      .toUpperCase()
+      .replace(/[^A-Z]/g, '')
+      .slice(0, 3);
+    if (inputEl.value !== cleaned) inputEl.value = cleaned;
+    return cleaned;
+  }
+
+  function resetLbForms() {
+    submittedThisRun = false;
+    const saved = loadSavedInitials();
+    [
+      [els.goLbForm, els.goInitials, els.goLbSubmit, els.goLbStatus],
+      [els.vicLbForm, els.vicInitials, els.vicLbSubmit, els.vicLbStatus],
+    ].forEach(([form, input, btn, status]) => {
+      if (input) input.value = saved;
+      if (btn) btn.disabled = false;
+      if (status) {
+        status.textContent = '';
+        status.classList.remove('is-error');
+      }
+      if (form === els.goLbForm && form) form.hidden = true;
+    });
+  }
+
+  async function refreshLeaderboard() {
+    if (!els.lbList || !els.lbStatus || !window.TREE_API || !window.TREE_API.fetchLeaderboard) return;
+    els.lbStatus.hidden = false;
+    els.lbStatus.textContent = 'Loading scores…';
+    els.lbList.hidden = true;
+
+    try {
+      const rows = await window.TREE_API.fetchLeaderboard(10);
+      if (!rows || rows.length === 0) {
+        els.lbStatus.textContent = 'No scores yet — play a round and claim #1!';
+        return;
+      }
+
+      els.lbList.innerHTML = rows
+        .map((r, idx) => {
+          const rankLabel = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+          const cls = ['leaderboard-row'];
+          if (idx === 0) cls.push('is-top-1');
+          if (leaderboardHighlight && r.initials === leaderboardHighlight) cls.push('is-highlight');
+          return `
+            <li class="${cls.join(' ')}">
+              <span class="lb-rank">${rankLabel}</span>
+              <span class="lb-initials">${r.initials}</span>
+              <span class="lb-wave">Wave ${r.wave || 1}</span>
+              <span class="lb-score">${Number(r.score || 0).toLocaleString()}</span>
+            </li>`;
+        })
+        .join('');
+
+      els.lbStatus.hidden = true;
+      els.lbList.hidden = false;
+    } catch (err) {
+      els.lbStatus.textContent = err && err.message ? err.message : 'Leaderboard is unavailable right now.';
+    }
+  }
+
+  async function handleLeaderboardSubmit(e, inputEl, submitBtn, statusEl) {
+    e.preventDefault();
+    if (submittedThisRun) return;
+    const initials = sanitizeInitialsInput(inputEl);
+    if (!/^[A-Z]{3}$/.test(initials)) {
+      if (statusEl) {
+        statusEl.textContent = 'Enter 3 letters (A–Z).';
+        statusEl.classList.add('is-error');
+      }
+      if (inputEl) inputEl.focus();
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    if (statusEl) {
+      statusEl.textContent = 'Saving…';
+      statusEl.classList.remove('is-error');
+    }
+
+    try {
+      const result = await window.TREE_API.submitLeaderboardScore(initials, score, wave);
+      submittedThisRun = true;
+      lastSavedInitials = result.initials;
+      leaderboardHighlight = result.initials;
+      try {
+        localStorage.setItem(INITIALS_KEY, result.initials);
+      } catch (_) {
+        // ignore storage errors
+      }
+      if (statusEl) {
+        statusEl.textContent = result.isNewPersonalBest
+          ? `Saved! New best for ${result.initials}!`
+          : `${result.initials} already has a higher score — try again!`;
+        statusEl.classList.remove('is-error');
+      }
+      refreshLeaderboard();
+    } catch (err) {
+      if (submitBtn) submitBtn.disabled = false;
+      if (statusEl) {
+        statusEl.textContent = err && err.message ? err.message : 'Could not save score.';
+        statusEl.classList.add('is-error');
+      }
+    }
   }
 
   function initSnow() {
@@ -585,6 +723,7 @@
   function startGame() {
     ensureAudio();
     resetGame();
+    resetLbForms();
     running = true;
     els.overlay.hidden = true;
     lastTime = performance.now();
@@ -601,8 +740,12 @@
     if (els.victoryOverlay) els.victoryOverlay.hidden = true;
     if (window.TREE_MUSIC) window.TREE_MUSIC.setTrack('game');
     els.overlayTitle.textContent = 'Great Job Protecting the Tree!';
-    els.overlayMsg.textContent = `You reached Wave ${wave} with ${score} points! Want another cozy run?`;
+    els.overlayMsg.textContent = `You reached Wave ${wave} with ${score.toLocaleString()} points! Want another cozy run?`;
     els.startBtn.textContent = 'Play Again';
+    if (els.goLbForm) {
+      resetLbForms();
+      els.goLbForm.hidden = score <= 0;
+    }
     els.overlay.hidden = false;
     playSfx('gameOver');
   }
@@ -1014,6 +1157,7 @@
     }
     if (els.victoryOverlay) els.victoryOverlay.hidden = false;
     score = finalScore;
+    resetLbForms();
     updateHud();
   }
 
@@ -2416,6 +2560,25 @@
     if (els.victoryPlayAgainBtn) {
       els.victoryPlayAgainBtn.addEventListener('click', startGame);
     }
+    if (els.goInitials) {
+      els.goInitials.addEventListener('input', () => sanitizeInitialsInput(els.goInitials));
+    }
+    if (els.vicInitials) {
+      els.vicInitials.addEventListener('input', () => sanitizeInitialsInput(els.vicInitials));
+    }
+    if (els.goLbForm) {
+      els.goLbForm.addEventListener('submit', (e) =>
+        handleLeaderboardSubmit(e, els.goInitials, els.goLbSubmit, els.goLbStatus)
+      );
+    }
+    if (els.vicLbForm) {
+      els.vicLbForm.addEventListener('submit', (e) =>
+        handleLeaderboardSubmit(e, els.vicInitials, els.vicLbSubmit, els.vicLbStatus)
+      );
+    }
+    if (els.lbRefreshBtn) {
+      els.lbRefreshBtn.addEventListener('click', refreshLeaderboard);
+    }
 
     els.soundBtn.addEventListener('click', () => {
       soundOn = !soundOn;
@@ -2430,6 +2593,8 @@
 
     document.addEventListener('keydown', (e) => {
       if (document.getElementById('view-game').hidden) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (choosingUltimate) {
         if (e.key === '1') pickUltimate(0);
         else if (e.key === '2') pickUltimate(1);
@@ -2475,6 +2640,7 @@
 
   function onEnter() {
     draw();
+    refreshLeaderboard();
     if (!rafId) {
       lastTime = performance.now();
       rafId = requestAnimationFrame(loop);
@@ -2498,6 +2664,7 @@
     els.overlayMsg.textContent =
       'Slide left & right (or use Arrow keys). Auto-fire pops coal, snowmen, elves, ice brutes & giant bosses! Catch golden gifts to choose 1 of 3 ultimates.';
     els.startBtn.textContent = 'Start Game';
+    resetLbForms();
     els.overlay.hidden = false;
   }
 
