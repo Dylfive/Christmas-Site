@@ -598,8 +598,76 @@ body.lights-multi .light-halo {
   display: flex;
   align-items: center;
   justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   transform-style: preserve-3d;
   animation: ornamentSway 4.8s ease-in-out infinite;
+}
+
+.live-ornament-preview:hover,
+.live-ornament-preview.is-dragging {
+  animation-play-state: paused;
+}
+
+.live-ornament-preview.is-dragging {
+  cursor: grabbing;
+}
+
+.photo-adjust-bar {
+  max-width: 420px;
+  margin: 0 auto 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 39, 33, 0.72);
+  border: 1.5px solid rgba(242, 193, 78, 0.45);
+}
+
+.adjust-hint {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--cream-soft, #f7ecd0);
+  opacity: 0.9;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-step-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.photo-zoom-slider {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--gold);
+  cursor: pointer;
+  height: 28px;
+}
+
+.zoom-pct-label {
+  min-width: 44px;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-reset-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.82rem;
 }
 
 @keyframes ornamentSway {

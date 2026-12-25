@@ -147,6 +147,7 @@
   window.TREE_SHAPES = {
     DECOR_COLORS,
     SHAPE_LABELS,
+    getShapeGeometry,
     buildOrnamentSvg,
     buildShapeThumbSvg,
   };

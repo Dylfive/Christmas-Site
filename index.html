@@ -198,9 +198,28 @@
         <p class="step-prompt">Pick a 3D ornament shape for the tree:</p>
 
         <div class="preview-stage">
-          <div id="live-ornament-preview" class="live-ornament-preview" aria-label="Live ornament preview"></div>
+          <div id="live-ornament-preview" class="live-ornament-preview" aria-label="Live ornament preview — drag to align photo"></div>
         </div>
-        <p class="preview-note">Shown as a shiny hanging ornament — it will appear right on the 3D tree as soon as you hang it!</p>
+        <div class="photo-adjust-bar" aria-label="Zoom and align photo">
+          <p class="adjust-hint">Drag photo to align • Use slider or scroll to zoom</p>
+          <div class="zoom-controls">
+            <button id="btn-zoom-out-photo" type="button" class="pill-btn zoom-step-btn" aria-label="Zoom out photo">−</button>
+            <input
+              id="photo-zoom-slider"
+              type="range"
+              min="1"
+              max="3"
+              step="0.05"
+              value="1"
+              class="photo-zoom-slider"
+              aria-label="Zoom photo"
+            />
+            <button id="btn-zoom-in-photo" type="button" class="pill-btn zoom-step-btn" aria-label="Zoom in photo">+</button>
+            <span id="photo-zoom-label" class="zoom-pct-label">100%</span>
+            <button id="btn-reset-photo-adjust" type="button" class="pill-btn zoom-reset-btn">Reset</button>
+          </div>
+        </div>
+        <p class="preview-note">Shown as a shiny hanging ornament — it will appear right on the tree as soon as you hang it!</p>
 
         <div class="shape-grid" role="radiogroup" aria-label="Ornament shape">
           <button type="button" class="shape-btn" data-shape="sphere" role="radio" aria-checked="true">

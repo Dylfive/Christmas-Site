@@ -1,7 +1,7 @@
 /* Photo Upload Flow:
  *   1. Pick photo
- *   2. Resize/compress in-browser to max 800px, under 300 KB (strips EXIF/location metadata)
- *   3. Pick shape with live SVG preview
+ *   2. Zoom & drag to align photo inside the chosen ornament shape (live SVG preview)
+ *   3. Bake cropped/aligned photo in-browser to max 800x800, under 300 KB (strips EXIF/location metadata)
  *   4. "Hang it on the tree" -> upload with random UUID filename
  *   5. Friendly confirmation that it is now hanging on the tree
  */
@@ -9,11 +9,30 @@
   const cfg = window.TREE_CONFIG;
   const shapes = window.TREE_SHAPES;
 
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 3;
+  const ZOOM_STEP = 0.15;
+
   let selectedShape = 'sphere';
-  let processedBlob = null;
+  let sourceImage = null; // Loaded HTMLImageElement
+  let sourceWidth = 0;
+  let sourceHeight = 0;
   let previewObjectUrl = null;
   let isUploading = false;
   let isTreeFull = false;
+
+  // Crop state (resolution-independent)
+  let zoom = 1;
+  let normX = 0; // Offset as fraction of square crop side
+  let normY = 0;
+
+  // Drag state
+  let dragging = false;
+  let dragPointerId = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragStartNormX = 0;
+  let dragStartNormY = 0;
 
   const els = {};
 
@@ -28,6 +47,11 @@
       document.getElementById('step-dot-3'),
     ];
     els.previewBox = document.getElementById('live-ornament-preview');
+    els.zoomSlider = document.getElementById('photo-zoom-slider');
+    els.zoomOutBtn = document.getElementById('btn-zoom-out-photo');
+    els.zoomInBtn = document.getElementById('btn-zoom-in-photo');
+    els.zoomLabel = document.getElementById('photo-zoom-label');
+    els.resetAdjustBtn = document.getElementById('btn-reset-photo-adjust');
     els.shapeBtns = Array.from(document.querySelectorAll('.shape-btn'));
     els.resizeInfo = document.getElementById('resize-info');
     els.btnChangePhoto = document.getElementById('btn-change-photo');
@@ -52,12 +76,16 @@
     isUploading = busy;
     els.busyBox.hidden = !busy;
     if (message) els.busyText.textContent = message;
-    els.btnSubmit.disabled = busy;
+    els.btnSubmit.disabled = busy || isTreeFull;
     els.btnChangePhoto.disabled = busy;
-    els.fileInput.disabled = busy;
+    els.fileInput.disabled = busy || isTreeFull;
     els.shapeBtns.forEach((b) => {
       b.disabled = busy;
     });
+    if (els.zoomSlider) els.zoomSlider.disabled = busy;
+    if (els.zoomOutBtn) els.zoomOutBtn.disabled = busy;
+    if (els.zoomInBtn) els.zoomInBtn.disabled = busy;
+    if (els.resetAdjustBtn) els.resetAdjustBtn.disabled = busy;
   }
 
   function setStep(stepNumber) {
@@ -79,10 +107,84 @@
     }
   }
 
+  /* Compute normalized image placement inside a unit 1x1 square crop box */
+  function getUnitPlacement() {
+    if (!sourceWidth || !sourceHeight) {
+      return { w: 1, h: 1, maxFracX: 0, maxFracY: 0, dx: 0, dy: 0 };
+    }
+    const baseScale = Math.max(1 / sourceWidth, 1 / sourceHeight);
+    const scale = baseScale * zoom;
+    const w = sourceWidth * scale;
+    const h = sourceHeight * scale;
+    const maxFracX = Math.max(0, (w - 1) / 2);
+    const maxFracY = Math.max(0, (h - 1) / 2);
+    const cx = Math.max(-maxFracX, Math.min(maxFracX, normX));
+    const cy = Math.max(-maxFracY, Math.min(maxFracY, normY));
+    return {
+      w,
+      h,
+      maxFracX,
+      maxFracY,
+      clampedX: cx,
+      clampedY: cy,
+      dx: (1 - w) / 2 + cx,
+      dy: (1 - h) / 2 + cy,
+    };
+  }
+
+  function clampOffsets() {
+    const p = getUnitPlacement();
+    normX = p.clampedX;
+    normY = p.clampedY;
+  }
+
+  function syncZoomControls() {
+    if (els.zoomSlider) els.zoomSlider.value = String(zoom);
+    if (els.zoomLabel) els.zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+  }
+
+  function applyTransformToPreviewSvg() {
+    const imgEl = els.previewBox ? els.previewBox.querySelector('svg image') : null;
+    if (!imgEl || !sourceWidth || !sourceHeight) return;
+
+    const geo = shapes.getShapeGeometry
+      ? shapes.getShapeGeometry(selectedShape)
+      : { imgBox: { x: 9, y: 21, width: 82, height: 82 } };
+    const box = geo.imgBox;
+    const sqSide = Math.max(box.width, box.height);
+    const sqX = box.x + (box.width - sqSide) / 2;
+    const sqY = box.y + (box.height - sqSide) / 2;
+
+    const p = getUnitPlacement();
+    imgEl.setAttribute('preserveAspectRatio', 'none');
+    imgEl.setAttribute('x', (sqX + p.dx * sqSide).toFixed(2));
+    imgEl.setAttribute('y', (sqY + p.dy * sqSide).toFixed(2));
+    imgEl.setAttribute('width', (p.w * sqSide).toFixed(2));
+    imgEl.setAttribute('height', (p.h * sqSide).toFixed(2));
+  }
+
   function renderLivePreview() {
     if (!previewObjectUrl) return;
     const label = `Preview of your photo as a ${shapes.SHAPE_LABELS[selectedShape] || 'bauble'} ornament`;
     els.previewBox.innerHTML = shapes.buildOrnamentSvg(selectedShape, previewObjectUrl, label);
+    applyTransformToPreviewSvg();
+    syncZoomControls();
+  }
+
+  function setZoom(nextZoom) {
+    const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextZoom) || 1));
+    zoom = Math.round(clamped * 100) / 100;
+    clampOffsets();
+    applyTransformToPreviewSvg();
+    syncZoomControls();
+  }
+
+  function resetAdjustments() {
+    zoom = 1;
+    normX = 0;
+    normY = 0;
+    applyTransformToPreviewSvg();
+    syncZoomControls();
   }
 
   function selectShape(shape) {
@@ -100,56 +202,42 @@
     });
   }
 
-  function loadImageFromFile(file) {
+  function loadImageFromUrl(url) {
     return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
       const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        resolve(img);
-      };
+      img.onload = () => resolve(img);
       img.onerror = () => {
-        URL.revokeObjectURL(url);
         reject(new Error('We could not read that image. Please choose a JPEG, PNG, or WebP photo.'));
       };
       img.src = url;
     });
   }
 
-  /* Resize photo onto a clean <canvas> (automatically strips EXIF/GPS metadata)
-   * and compress under 300 KB, max 800px on the longest side.
+  /* Render the user's zoomed & aligned square crop onto a clean <canvas>
+   * (automatically strips EXIF/GPS metadata) and compress under 300 KB.
    */
-  async function resizeAndCompress(file) {
-    const img = await loadImageFromFile(file);
-    let width = img.naturalWidth || img.width;
-    let height = img.naturalHeight || img.height;
-
-    if (!width || !height) {
-      throw new Error('This photo seems empty. Please pick a different one.');
+  async function exportCroppedBlob() {
+    if (!sourceImage || !sourceWidth || !sourceHeight) {
+      throw new Error('Please pick a photo first.');
     }
 
+    const p = getUnitPlacement();
     const maxDim = cfg.MAX_IMAGE_DIMENSION;
-    if (width > maxDim || height > maxDim) {
-      const scale = Math.min(maxDim / width, maxDim / height);
-      width = Math.max(1, Math.round(width * scale));
-      height = Math.max(1, Math.round(height * scale));
-    }
-
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
 
-    async function tryEncode(w, h, mimeType) {
-      canvas.width = w;
-      canvas.height = h;
+    async function tryEncode(size, mimeType) {
+      canvas.width = size;
+      canvas.height = size;
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(sourceImage, p.dx * size, p.dy * size, p.w * size, p.h * size);
 
       const qualities = [0.85, 0.76, 0.66, 0.56, 0.46];
       for (const q of qualities) {
         const blob = await canvasToBlob(canvas, mimeType, q);
         if (blob && blob.type === mimeType && blob.size <= cfg.MAX_IMAGE_BYTES) {
-          return { blob, width: w, height: h };
+          return { blob, width: size, height: size };
         }
       }
       return null;
@@ -157,16 +245,14 @@
 
     // Prefer JPEG for maximum compatibility; if still too large, try WebP, then shrink dimensions
     const mimeOrder = ['image/jpeg', 'image/webp'];
-    let curW = width;
-    let curH = height;
+    let curSize = maxDim;
 
     for (let attempt = 0; attempt < 4; attempt++) {
       for (const mime of mimeOrder) {
-        const result = await tryEncode(curW, curH, mime);
+        const result = await tryEncode(curSize, mime);
         if (result) return result;
       }
-      curW = Math.max(240, Math.round(curW * 0.8));
-      curH = Math.max(240, Math.round(curH * 0.8));
+      curSize = Math.max(240, Math.round(curSize * 0.8));
     }
 
     throw new Error('We could not shrink this photo small enough (under 300 KB). Please try another photo.');
@@ -180,14 +266,32 @@
     setBusy(true, 'Preparing your photo…');
 
     try {
-      const { blob, width, height } = await resizeAndCompress(file);
+      const objectUrl = URL.createObjectURL(file);
+      let img;
+      try {
+        img = await loadImageFromUrl(objectUrl);
+      } catch (loadErr) {
+        URL.revokeObjectURL(objectUrl);
+        throw loadErr;
+      }
+
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) {
+        URL.revokeObjectURL(objectUrl);
+        throw new Error('This photo seems empty. Please pick a different one.');
+      }
+
       revokePreviewUrl();
-      processedBlob = blob;
-      previewObjectUrl = URL.createObjectURL(blob);
+      previewObjectUrl = objectUrl;
+      sourceImage = img;
+      sourceWidth = w;
+      sourceHeight = h;
+      zoom = 1;
+      normX = 0;
+      normY = 0;
 
-      const kb = Math.max(1, Math.round(blob.size / 1024));
-      els.resizeInfo.textContent = `Ready to hang! Resized to ${width}×${height} px (${kb} KB). Location info removed.`;
-
+      els.resizeInfo.textContent = 'Will be resized to 800×800 px (under 300 KB) with location info removed.';
       setStep(2);
       renderLivePreview();
     } catch (err) {
@@ -215,7 +319,7 @@
       showError('The tree is filled with 50 ornaments! Remove one in Manage Photos to add another.');
       return;
     }
-    if (isUploading || !processedBlob) {
+    if (isUploading || !sourceImage) {
       showError('Please pick a photo first.');
       return;
     }
@@ -224,7 +328,8 @@
     setBusy(true, 'Hanging your ornament on the tree…');
 
     try {
-      await window.TREE_API.uploadOrnament(processedBlob, selectedShape);
+      const { blob } = await exportCroppedBlob();
+      await window.TREE_API.uploadOrnament(blob, selectedShape);
       setStep(3);
     } catch (err) {
       showError(err && err.message ? err.message : 'Could not send your photo. Please try again.');
@@ -235,12 +340,75 @@
 
   function resetToPick() {
     revokePreviewUrl();
-    processedBlob = null;
+    sourceImage = null;
+    sourceWidth = 0;
+    sourceHeight = 0;
+    zoom = 1;
+    normX = 0;
+    normY = 0;
     els.fileInput.value = '';
     els.previewBox.innerHTML = '';
     els.resizeInfo.textContent = '';
+    syncZoomControls();
     showError('');
     setStep(1);
+  }
+
+  function bindPreviewDrag() {
+    const box = els.previewBox;
+    if (!box) return;
+
+    box.addEventListener('pointerdown', (e) => {
+      if (!sourceImage || isUploading) return;
+      dragging = true;
+      dragPointerId = e.pointerId;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragStartNormX = normX;
+      dragStartNormY = normY;
+      box.classList.add('is-dragging');
+      if (box.setPointerCapture) {
+        try {
+          box.setPointerCapture(e.pointerId);
+        } catch (_) {
+          // ignore
+        }
+      }
+      e.preventDefault();
+    });
+
+    box.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== dragPointerId) return;
+      const rect = box.getBoundingClientRect();
+      const approxSide = Math.max(80, Math.min(rect.width, rect.height) * 0.82);
+      const dx = (e.clientX - dragStartX) / approxSide;
+      const dy = (e.clientY - dragStartY) / approxSide;
+      normX = dragStartNormX + dx;
+      normY = dragStartNormY + dy;
+      clampOffsets();
+      applyTransformToPreviewSvg();
+    });
+
+    function endDrag(e) {
+      if (!dragging || (e && e.pointerId !== undefined && e.pointerId !== dragPointerId)) return;
+      dragging = false;
+      dragPointerId = null;
+      box.classList.remove('is-dragging');
+    }
+
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+
+    box.addEventListener(
+      'wheel',
+      (e) => {
+        if (!sourceImage || isUploading) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        setZoom(zoom + delta);
+      },
+      { passive: false }
+    );
   }
 
   function init() {
@@ -255,6 +423,20 @@
     els.shapeBtns.forEach((btn) => {
       btn.addEventListener('click', () => selectShape(btn.dataset.shape));
     });
+    if (els.zoomSlider) {
+      els.zoomSlider.addEventListener('input', () => setZoom(els.zoomSlider.value));
+    }
+    if (els.zoomOutBtn) {
+      els.zoomOutBtn.addEventListener('click', () => setZoom(zoom - ZOOM_STEP));
+    }
+    if (els.zoomInBtn) {
+      els.zoomInBtn.addEventListener('click', () => setZoom(zoom + ZOOM_STEP));
+    }
+    if (els.resetAdjustBtn) {
+      els.resetAdjustBtn.addEventListener('click', resetAdjustments);
+    }
+    bindPreviewDrag();
+
     els.btnChangePhoto.addEventListener('click', () => {
       resetToPick();
       els.fileInput.click();
